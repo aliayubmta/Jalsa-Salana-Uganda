@@ -1,0 +1,6 @@
+{
+  "name": "Jalsa Salana Uganda 2027",
+  "description": "Official digital platform for Jalsa Salana Uganda 2027 — the annual spiritual gathering of the Ahmadiyya Muslim Community in Uganda.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
