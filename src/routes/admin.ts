@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import express from 'express';
 import { desc, eq, asc, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.ts';
@@ -26,12 +26,12 @@ import {
   volunteers,
 } from '../db/schema.ts';
 import { ensureDatabaseSeeded } from '../db/seed.ts';
-import { AuthRequest, requireAdminPermission, requireAuth } from '../middleware/auth.ts';
+import { type AuthRequest, requireAdminPermission, requireAuth } from '../middleware/auth.ts';
 import { writeAuditLog } from '../lib/audit.ts';
-import { ROLE_DEFINITIONS, RoleSlug } from '../lib/permissions.ts';
+import { ROLE_DEFINITIONS, type RoleSlug } from '../lib/permissions.ts';
 import { extractYouTubeVideoId, isSafeHttpUrl } from '../lib/rateLimit.ts';
 
-const router = Router();
+const router = express.Router();
 
 function csvEscape(val: unknown): string {
   let str = val == null ? '' : String(val);

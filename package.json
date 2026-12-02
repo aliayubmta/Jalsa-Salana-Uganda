@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "db:push": "drizzle-kit push",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "db:push": "drizzle-kit push --config=src/db/drizzle.config.ts"
   },
   "engines": {
     "node": ">=22.12.0"
