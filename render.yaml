@@ -1,0 +1,46 @@
+databases:
+  - name: jalsa-salana-uganda-db
+    databaseName: jalsa_salana_uganda
+    user: jalsa_salana_uganda
+    plan: free
+    region: frankfurt
+    ipAllowList: []
+
+services:
+  - type: web
+    name: jalsa-salana-uganda
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: bun install --frozen-lockfile && bun run build
+    startCommand: bun run db:push && bun run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SQL_HOST
+        fromDatabase:
+          name: jalsa-salana-uganda-db
+          property: host
+      - key: SQL_DB_NAME
+        fromDatabase:
+          name: jalsa-salana-uganda-db
+          property: database
+      - key: SQL_USER
+        fromDatabase:
+          name: jalsa-salana-uganda-db
+          property: user
+      - key: SQL_PASSWORD
+        fromDatabase:
+          name: jalsa-salana-uganda-db
+          property: password
+      - key: SQL_ADMIN_USER
+        fromDatabase:
+          name: jalsa-salana-uganda-db
+          property: user
+      - key: SQL_ADMIN_PASSWORD
+        fromDatabase:
+          name: jalsa-salana-uganda-db
+          property: password
+      - key: ADMIN_BOOTSTRAP_EMAIL
+        value: info@jalsasalana.org
