@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { Request } from 'express';
+import { type Request } from 'express';
 
 const buckets = new Map<string, { count: number; resetAt: number }>();
 

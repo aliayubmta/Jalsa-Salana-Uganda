@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { Router } from 'express';
+import express from 'express';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.ts';
@@ -29,7 +29,7 @@ import { checkRateLimit, getClientIpHash } from '../lib/rateLimit.ts';
 import { sendRegistrationConfirmationEmail } from '../lib/email.ts';
 import { getYouTubeChannelFeed } from '../lib/youtube.ts';
 
-const router = Router();
+const router = express.Router();
 
 async function resolveEdition(editionSlug?: string) {
   await ensureDatabaseSeeded();
