@@ -8,7 +8,10 @@ import adminRoutes from './src/routes/admin.ts';
 import { ensureDatabaseSeeded } from './src/db/seed.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
-const isProduction = process.env.NODE_ENV === 'production';
+const distIndexPath = path.resolve(process.cwd(), 'dist', 'index.html');
+const isProduction =
+  process.env.NODE_ENV === 'production' ||
+  (process.env.NODE_ENV !== 'development' && fs.existsSync(distIndexPath));
 
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled promise rejection:', reason);
