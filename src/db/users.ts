@@ -2,7 +2,11 @@ import { eq } from 'drizzle-orm';
 import { db } from './index.ts';
 import { roles, users } from './schema.ts';
 
-const OWNER_BOOTSTRAP_EMAIL = (process.env.ADMIN_BOOTSTRAP_EMAIL || 'aliayub.mta@gmail.com').toLowerCase();
+const rawBootstrapEmail = (process.env.ADMIN_BOOTSTRAP_EMAIL || '').trim().toLowerCase();
+const OWNER_BOOTSTRAP_EMAIL =
+  rawBootstrapEmail && rawBootstrapEmail !== 'basoomatawfiq1427@gmail.com'
+    ? rawBootstrapEmail
+    : 'info@jalsasalana.ug';
 
 export async function getOrCreateUser(
   uid: string,

@@ -1,12 +1,18 @@
 import 'dotenv/config';
-import express from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import publicRoutes from './src/routes/public.ts';
 import adminRoutes from './src/routes/admin.ts';
+import { ensureDatabaseSeeded } from './src/db/seed.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
+
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection:', reason);
+});
 
 async function startServer() {
   const app = express();
@@ -18,6 +24,10 @@ async function startServer() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     next();
+  });
+
+  app.get('/api/health', (_req, res) => {
+    res.status(200).json({ status: 'ok' });
   });
 
   // SEO endpoints
@@ -57,6 +67,8 @@ async function startServer() {
   app.use('/api', adminRoutes);
 
   if (!isProduction) {
+    const publicDir = path.resolve(process.cwd(), 'public');
+    app.use(express.static(publicDir, { index: false }));
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -76,8 +88,25 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  // Fallback Express error handler to prevent socket resets on unexpected route errors
+  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('Unhandled request error:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Internal server error.' });
+    }
+  });
+
+  const server = http.createServer(app);
+  // Keep alive longer than standard reverse proxy pools (60s) to avoid ECONNRESET races
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
+  server.requestTimeout = 30_000;
+
+  server.listen(PORT, '0.0.0.0', () => {
     console.log(`Jalsa Salana Uganda server listening on port ${PORT}`);
+    ensureDatabaseSeeded().catch((err) => {
+      console.error('Background database warm-up error:', err);
+    });
   });
 }
 

@@ -14,6 +14,7 @@ import {
   siteSettings,
   speakers,
   translations,
+  users,
   venues,
   volunteerDepartments,
 } from './schema.ts';
@@ -47,6 +48,34 @@ async function runSeed() {
         permissions: [...def.permissions],
       })
       .onConflictDoNothing({ target: roles.slug });
+  }
+
+  // 1b. Ensure official super_admin bootstrap user (info@jalsasalana.ug) exists
+  const superAdminEmail = 'info@jalsasalana.ug';
+  const existingOwner = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, superAdminEmail))
+    .limit(1);
+
+  if (existingOwner.length === 0) {
+    const [superAdminRole] = await db
+      .select()
+      .from(roles)
+      .where(eq(roles.slug, 'super_admin'))
+      .limit(1);
+
+    await db
+      .insert(users)
+      .values({
+        uid: `pending:${superAdminEmail}`,
+        email: superAdminEmail,
+        displayName: 'Jalsa Salana Uganda Admin',
+        roleId: superAdminRole?.id ?? null,
+        roleSlug: 'super_admin',
+        isActive: true,
+      })
+      .onConflictDoNothing({ target: users.uid });
   }
 
   // 2. Seed or retrieve 2027 Event Edition
@@ -987,6 +1016,229 @@ async function runSeed() {
             syncedAt: new Date().toISOString(),
             channel: 'HILL TV (Sami Wa Basri Uganda Dept)',
           },
+          updatedAt: new Date(),
+        },
+      });
+  }
+
+  // One-time idempotent sync for Moments of Faith & Hospitality authentic photos
+  const gallerySyncDone = await db
+    .select()
+    .from(siteSettings)
+    .where(eq(siteSettings.key, 'official_moments_gallery_synced'))
+    .limit(1);
+
+  if (gallerySyncDone.length === 0) {
+    const activeEditionRows = await db
+      .select()
+      .from(eventEditions)
+      .where(eq(eventEditions.slug, '2027'))
+      .limit(1);
+
+    if (activeEditionRows.length > 0) {
+      const editionId = activeEditionRows[0].id;
+      const existingGalleries = await db
+        .select()
+        .from(galleries)
+        .where(eq(galleries.editionId, editionId))
+        .limit(1);
+
+      let galleryId: number | null = existingGalleries[0]?.id ?? null;
+      if (!galleryId) {
+        const [g] = await db
+          .insert(galleries)
+          .values({
+            editionId,
+            slug: 'jalsa-salana-uganda-2027',
+            title: '37th Jalsa Salana Uganda 2027',
+            description: 'Official flyer, pavilion sessions, service, and congregational scenes.',
+            eventYear: 2027,
+            coverImageUrl: '/assets/aistudio/WhatsApp_Image_2026-12-01_at_02.25.03__1__3e9c193a.jpeg',
+            isPublished: true,
+          })
+          .returning();
+        galleryId = g.id;
+      }
+
+      await db.delete(mediaAssets).where(eq(mediaAssets.editionId, editionId));
+      await db.insert(mediaAssets).values([
+        {
+          editionId,
+          galleryId,
+          title: 'Humanity First Service Pavilion',
+          caption: 'Volunteers welcoming delegates and presenting Humanitarian & Disaster Relief work.',
+          mediaType: 'photo',
+          url: '/assets/aistudio/WhatsApp_Image_2026-12-02_at_01.25.00_72658a93.jpeg',
+          category: 'Hospitality & Service',
+          eventYear: 2027,
+          sortOrder: 1,
+          isPublished: true,
+        },
+        {
+          editionId,
+          galleryId,
+          title: 'Academic Excellence Awards',
+          caption: 'Awarding certificates of academic distinction on the main Jalsa Salana stage.',
+          mediaType: 'photo',
+          url: '/assets/aistudio/WhatsApp_Image_2026-12-01_at_02.25.03__1__3e9c193a.jpeg',
+          category: 'Awards & Sessions',
+          eventYear: 2027,
+          sortOrder: 2,
+          isPublished: true,
+        },
+        {
+          editionId,
+          galleryId,
+          title: 'Missionaries & Distinguished Guests',
+          caption: 'Missionaries and invited guests listening attentively during convention addresses.',
+          mediaType: 'photo',
+          url: '/assets/aistudio/WhatsApp_Image_2026-12-01_at_02.25.01_15a4fff8.jpeg',
+          category: 'Fellowship',
+          eventYear: 2027,
+          sortOrder: 3,
+          isPublished: true,
+        },
+        {
+          editionId,
+          galleryId,
+          title: 'Unity Under "Love for All, Hatred for None"',
+          caption: 'Civic leaders, clergy, and community members seated together in spiritual reflection.',
+          mediaType: 'photo',
+          url: '/assets/aistudio/whats_is_this_spiritual_gathering_be3b0600.jpeg',
+          category: 'Spiritual Gathering',
+          eventYear: 2027,
+          sortOrder: 4,
+          isPublished: true,
+        },
+        {
+          editionId,
+          galleryId,
+          title: 'Official 37th Jalsa Salana Uganda 2027 Flyer',
+          caption: '8th, 9th & 10th January 2027 · Rabwah Farm, Kyantamba, Kiboga District.',
+          mediaType: 'photo',
+          url: OFFICIAL_FLYER_URL,
+          category: 'Official Media',
+          eventYear: 2027,
+          sortOrder: 5,
+          isPublished: true,
+        },
+        {
+          editionId,
+          galleryId,
+          title: 'Official Exhibition Pavilion',
+          caption: 'On-site departmental and Humanity First exhibition pavilion at the convention grounds.',
+          mediaType: 'photo',
+          url: '/assets/aistudio/WhatsApp_Image_2026-12-01_at_02.24.54_09511ad0.jpeg',
+          category: 'Exhibitions',
+          eventYear: 2027,
+          sortOrder: 6,
+          isPublished: true,
+        },
+        {
+          editionId,
+          galleryId,
+          title: 'Main Jalsa Gah Congregation',
+          caption: 'Brothers and delegates gathered beneath the main pavilion tent.',
+          mediaType: 'photo',
+          url: '/assets/aistudio/WhatsApp_Image_2026-12-01_at_02.25.00_b7155b27.jpeg',
+          category: 'Congregation',
+          eventYear: 2027,
+          sortOrder: 7,
+          isPublished: true,
+        },
+      ]);
+    }
+
+    await db
+      .insert(siteSettings)
+      .values({
+        key: 'official_moments_gallery_synced',
+        value: { syncedAt: new Date().toISOString() },
+      })
+      .onConflictDoUpdate({
+        target: siteSettings.key,
+        set: {
+          value: { syncedAt: new Date().toISOString() },
+          updatedAt: new Date(),
+        },
+      });
+  }
+
+  // One-time idempotent sync for News & Official Announcements cover images
+  const newsSyncDone = await db
+    .select()
+    .from(siteSettings)
+    .where(eq(siteSettings.key, 'official_news_images_synced'))
+    .limit(1);
+
+  if (newsSyncDone.length === 0) {
+    const activeEditionRows = await db
+      .select()
+      .from(eventEditions)
+      .where(eq(eventEditions.slug, '2027'))
+      .limit(1);
+
+    if (activeEditionRows.length > 0) {
+      const editionId = activeEditionRows[0].id;
+
+      await db
+        .update(newsArticles)
+        .set({
+          coverImageUrl: '/assets/aistudio/jalsa_salana_Uganda_415b97c3.png',
+          isFeatured: true,
+        })
+        .where(eq(newsArticles.slug, '37th-jalsa-salana-uganda-2027-programme-and-exhibitions'));
+
+      await db
+        .update(newsArticles)
+        .set({
+          coverImageUrl: '/assets/aistudio/WhatsApp_Image_2026-12-01_at_02.25.02_bb67ed85.jpeg',
+          isFeatured: true,
+        })
+        .where(eq(newsArticles.slug, 'official-digital-platform-jalsa-salana-uganda-2027'));
+
+      await db
+        .update(newsArticles)
+        .set({
+          coverImageUrl: '/assets/aistudio/WhatsApp_Image_2026-12-02_at_01.25.29__1__1f3e383b.jpeg',
+          isFeatured: true,
+        })
+        .where(eq(newsArticles.slug, 'volunteer-service-coordination-2027'));
+
+      const existingBroadcastNews = await db
+        .select()
+        .from(newsArticles)
+        .where(eq(newsArticles.slug, 'hill-tv-official-broadcast-jalsa-salana-uganda-2027'))
+        .limit(1);
+
+      if (existingBroadcastNews.length === 0) {
+        await db.insert(newsArticles).values({
+          editionId,
+          slug: 'hill-tv-official-broadcast-jalsa-salana-uganda-2027',
+          title: 'Live Coverage Exclusively on HILL TV (Sami Wa Basri Uganda Dept)',
+          category: 'Broadcast & Media',
+          summary:
+            'Follow every session and recorded address from Rabwah Farm exclusively on HILL TV, the official online channel of the Sami Wa Basri Uganda Department.',
+          content:
+            'All live broadcasts and recorded programmes of the 37th Jalsa Salana Uganda (8th–10th January 2027) at Rabwah Farm, Kyantamba, Kiboga District will be aired exclusively on HILL TV, the official online channel of the Sami Wa Basri Uganda Department.\n\nOur dedicated media and camera teams will bring speeches, Holy Qur’an recitations, poetry, and special highlights directly to viewers across Uganda and around the world via the Live Streaming portal and HILL TV YouTube channel.',
+          coverImageUrl: '/assets/aistudio/WhatsApp_Image_2026-12-02_at_01.25.29__2__9e315e00.jpeg',
+          authorName: 'Sami Wa Basri Uganda Department',
+          isFeatured: true,
+          isPublished: true,
+        });
+      }
+    }
+
+    await db
+      .insert(siteSettings)
+      .values({
+        key: 'official_news_images_synced',
+        value: { syncedAt: new Date().toISOString() },
+      })
+      .onConflictDoUpdate({
+        target: siteSettings.key,
+        set: {
+          value: { syncedAt: new Date().toISOString() },
           updatedAt: new Date(),
         },
       });

@@ -126,10 +126,10 @@ export function HomePage() {
       {/* C. Cinematic Hero Section */}
       <section className="relative min-h-[600px] lg:min-h-[680px] flex items-center bg-[#063C30] overflow-hidden">
         <img
-          src="/assets/aistudio/jalsa_salana_d8763a34.png"
-          alt="Speaker addressing Jalsa Salana Uganda congregation at Rabwah"
+          src="/assets/aistudio/WhatsApp_Image_2026-12-02_at_01.25.28__3__2d762b63.jpeg"
+          alt="Congregation gathered inside the main Jalsa Salana Uganda pavilion tent"
           referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover object-top"
+          className="absolute inset-0 w-full h-full object-cover object-center"
         />
         <div
           className="absolute inset-0 bg-gradient-to-r from-[#063C30]/95 via-[#063C30]/82 to-[#063C30]/55"
@@ -271,9 +271,9 @@ export function HomePage() {
             <div className="lg:col-span-6">
               <div className="h-full min-h-[340px] rounded-2xl overflow-hidden border border-[#063C30]/12">
                 <SafeImage
-                  src="/src/assets/images/about_jalsa_heritage_1796109808422.jpg"
-                  alt="Islamic scholarly heritage and manuscripts"
-                  className="w-full h-full object-cover"
+                  src="/assets/aistudio/WhatsApp_Image_2026-12-01_at_02.25.00_b7155b27.jpeg"
+                  alt="Congregation gathered under the Jalsa Salana Uganda pavilion tent"
+                  className="w-full h-full object-cover object-center"
                 />
               </div>
             </div>
@@ -403,17 +403,17 @@ export function HomePage() {
                 type="button"
                 onClick={() => setFlyerModalOpen(true)}
                 className="group block w-full text-left rounded-2xl overflow-hidden border border-[#063C30]/15 bg-[#F7F4EA] hover:border-[#C5A24F] transition-colors cursor-pointer"
-                aria-label="Enlarge official 37th Jalsa Salana Uganda 2027 flyer"
+                aria-label="Enlarge Jalsa Salana Uganda exhibition tent photo"
               >
                 <img
-                  src={officialFlyerUrl}
-                  alt="Official 37th Jalsa Salana Uganda 2027 Flyer"
+                  src="/assets/aistudio/WhatsApp_Image_2026-12-01_at_02.24.54_09511ad0.jpeg"
+                  alt="Jalsa Salana Uganda Exhibition Pavilion Tent"
                   referrerPolicy="no-referrer"
                   className="w-full h-auto object-cover group-hover:scale-[1.01] transition-transform duration-300"
                 />
               </button>
               <p className="text-xs text-[#172A26]/65 mt-2.5 text-center">
-                Official Convention Flyer · Click to enlarge
+                Official Exhibition Pavilion · Click to enlarge
               </p>
             </div>
 
@@ -652,8 +652,8 @@ export function HomePage() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {galleryPreview.slice(0, 6).map((item) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {galleryPreview.slice(0, 4).map((item) => (
               <button
                 key={item.id}
                 onClick={() => setLightboxItem(item)}
@@ -663,7 +663,7 @@ export function HomePage() {
                   <SafeImage
                     src={item.url}
                     alt={item.title}
-                    className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
+                    className="w-full h-full object-cover object-top group-hover:scale-103 transition-transform duration-300"
                   />
                 </div>
                 <div className="p-4">
@@ -787,7 +787,7 @@ export function HomePage() {
                   <SafeImage
                     src={article.coverImageUrl}
                     alt={article.title}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover object-top"
                   />
                 </div>
                 <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
@@ -910,11 +910,11 @@ export function HomePage() {
           <div className="max-w-3xl w-full bg-[#172A26] text-[#F7F4EA] rounded-2xl overflow-hidden border border-[#C5A24F]/30">
             <div className="flex items-center justify-between px-5 py-3 border-b border-white/10">
               <div className="text-sm font-medium">
-                Official 37th Jalsa Salana Uganda 2027 Flyer
+                Jalsa Salana Uganda Exhibition Pavilion
               </div>
               <button
                 onClick={() => setFlyerModalOpen(false)}
-                aria-label="Close flyer preview"
+                aria-label="Close exhibition photo preview"
                 className="p-1.5 hover:bg-white/10 rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -922,8 +922,8 @@ export function HomePage() {
             </div>
             <div className="bg-black flex items-center justify-center max-h-[78vh]">
               <img
-                src={officialFlyerUrl}
-                alt="Official 37th Jalsa Salana Uganda 2027 Flyer"
+                src="/assets/aistudio/WhatsApp_Image_2026-12-01_at_02.24.54_09511ad0.jpeg"
+                alt="Jalsa Salana Uganda Exhibition Pavilion Tent"
                 referrerPolicy="no-referrer"
                 className="max-h-[78vh] w-auto object-contain"
               />

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Globe, Menu, X, ChevronDown } from 'lucide-react';
+import { Globe, Menu, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { usePlatform } from '../context/PlatformContext';
 import { BrandMark } from './BrandMark';
@@ -8,7 +8,6 @@ export function Navbar() {
   const { data, currentPath, lang, navigate, setLanguage, t } = usePlatform();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
 
   const banner = data?.bannerAnnouncement;
   const branding = data?.settings?.site_branding;
@@ -33,7 +32,6 @@ export function Navbar() {
 
   const handleNav = (path: string) => {
     setMobileOpen(false);
-    setMoreOpen(false);
     navigate(path);
   };
 
@@ -97,33 +95,6 @@ export function Navbar() {
                 </button>
               );
             })}
-
-            <div className="relative">
-              <button
-                onClick={() => setMoreOpen((v) => !v)}
-                className="inline-flex items-center gap-1 text-sm font-medium text-[#172A26]/80 hover:text-[#063C30] whitespace-nowrap shrink-0 py-1 cursor-pointer"
-                aria-expanded={moreOpen}
-              >
-                <span>More</span>
-                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-              {moreOpen && (
-                <div
-                  onMouseLeave={() => setMoreOpen(false)}
-                  className="absolute right-0 mt-2 w-52 bg-white border border-[#063C30]/12 rounded-xl shadow-lg py-1.5 z-50"
-                >
-                  {secondaryLinks.map((sub) => (
-                    <button
-                      key={sub.path}
-                      onClick={() => handleNav(sub.path)}
-                      className="w-full text-left px-4 py-2 text-sm text-[#172A26] hover:bg-[#E7EEE8] hover:text-[#063C30] transition-colors cursor-pointer"
-                    >
-                      {sub.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
           </nav>
 
           {/* Actions: Language Selector + Register CTA + Mobile Toggle */}
