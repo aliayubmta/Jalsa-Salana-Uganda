@@ -4,9 +4,11 @@ import { roles, users } from './schema.ts';
 
 const rawBootstrapEmail = (process.env.ADMIN_BOOTSTRAP_EMAIL || '').trim().toLowerCase();
 const OWNER_BOOTSTRAP_EMAIL =
-  rawBootstrapEmail && rawBootstrapEmail !== 'basoomatawfiq1427@gmail.com'
+  rawBootstrapEmail &&
+  rawBootstrapEmail !== 'basoomatawfiq1427@gmail.com' &&
+  rawBootstrapEmail !== 'info@jalsasalana.ug'
     ? rawBootstrapEmail
-    : 'info@jalsasalana.ug';
+    : 'info@jalsasalana.org';
 
 export async function getOrCreateUser(
   uid: string,

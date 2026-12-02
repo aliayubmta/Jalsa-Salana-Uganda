@@ -389,7 +389,7 @@ export function HomePage() {
                 {contact?.phone || '+256 776 131529'}
               </p>
               <p className="text-xs text-[#172A26]/70 mt-0.5">
-                {contact?.email || 'info@jalsasalana.ug'}
+                {contact?.email || 'info@jalsasalana.org'}
               </p>
             </div>
           </div>

@@ -50,8 +50,26 @@ async function runSeed() {
       .onConflictDoNothing({ target: roles.slug });
   }
 
-  // 1b. Ensure official super_admin bootstrap user (info@jalsasalana.ug) exists
-  const superAdminEmail = 'info@jalsasalana.ug';
+  // 1b. Ensure official super_admin bootstrap user (info@jalsasalana.org) exists
+  const superAdminEmail = 'info@jalsasalana.org';
+  const stalePendingUid = 'pending:info@jalsasalana.ug';
+  const existingStalePending = await db
+    .select()
+    .from(users)
+    .where(eq(users.uid, stalePendingUid))
+    .limit(1);
+
+  if (existingStalePending.length > 0) {
+    await db
+      .update(users)
+      .set({
+        uid: `pending:${superAdminEmail}`,
+        email: superAdminEmail,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, existingStalePending[0].id));
+  }
+
   const existingOwner = await db
     .select()
     .from(users)
@@ -614,9 +632,9 @@ async function runSeed() {
       {
         key: 'contact_info',
         value: {
-          email: 'info@jalsasalana.ug',
+          email: 'info@jalsasalana.org',
           phone: '+256 776 131529',
-          website: 'https://jalsasalana.ug',
+          website: 'https://jalsasalana.org',
           location: 'Rabwah Farm, Kyantamba, Kiboga District, Uganda',
           officeHours: '8th – 10th January 2027 (Jalsa Secretariat Desk)',
           broadcastPartner: 'HILL TV (Official Online Channel of Sami Wa Basri Uganda Dept)',
@@ -708,7 +726,7 @@ async function runSeed() {
             {
               question: 'How do I contact the Jalsa Salana Uganda secretariat?',
               answer:
-                'Telephone: +256 776 131529 · Email: info@jalsasalana.ug · Social: @JalsaUganda.',
+                'Telephone: +256 776 131529 · Email: info@jalsasalana.org · Social: @JalsaUganda.',
             },
           ],
         },
@@ -1239,6 +1257,79 @@ async function runSeed() {
         target: siteSettings.key,
         set: {
           value: { syncedAt: new Date().toISOString() },
+          updatedAt: new Date(),
+        },
+      });
+  }
+
+  // One-time idempotent sync updating jalsasalana.ug -> jalsasalana.org in contact_info and FAQs
+  const domainSyncDone = await db
+    .select()
+    .from(siteSettings)
+    .where(eq(siteSettings.key, 'official_org_domain_synced'))
+    .limit(1);
+
+  if (domainSyncDone.length === 0) {
+    const existingContact = await db
+      .select()
+      .from(siteSettings)
+      .where(eq(siteSettings.key, 'contact_info'))
+      .limit(1);
+
+    if (existingContact.length > 0) {
+      const val = (existingContact[0].value || {}) as Record<string, unknown>;
+      await db
+        .update(siteSettings)
+        .set({
+          value: {
+            ...val,
+            email: 'info@jalsasalana.org',
+            website: 'https://jalsasalana.org',
+          },
+          updatedAt: new Date(),
+        })
+        .where(eq(siteSettings.key, 'contact_info'));
+    }
+
+    const existingAbout = await db
+      .select()
+      .from(siteSettings)
+      .where(eq(siteSettings.key, 'cms_about'))
+      .limit(1);
+
+    if (existingAbout.length > 0) {
+      const val = (existingAbout[0].value || {}) as Record<string, unknown>;
+      const faqs = Array.isArray(val.faqs)
+        ? (val.faqs as Array<{ question: string; answer: string }>).map((faq) => ({
+            ...faq,
+            answer: faq.answer
+              .replaceAll('info@jalsasalana.ug', 'info@jalsasalana.org')
+              .replaceAll('jalsasalana.ug', 'jalsasalana.org'),
+          }))
+        : val.faqs;
+
+      await db
+        .update(siteSettings)
+        .set({
+          value: {
+            ...val,
+            faqs,
+          },
+          updatedAt: new Date(),
+        })
+        .where(eq(siteSettings.key, 'cms_about'));
+    }
+
+    await db
+      .insert(siteSettings)
+      .values({
+        key: 'official_org_domain_synced',
+        value: { syncedAt: new Date().toISOString(), domain: 'jalsasalana.org' },
+      })
+      .onConflictDoUpdate({
+        target: siteSettings.key,
+        set: {
+          value: { syncedAt: new Date().toISOString(), domain: 'jalsasalana.org' },
           updatedAt: new Date(),
         },
       });

@@ -128,7 +128,7 @@ export function Footer() {
               </p>
               <p>
                 <span className="text-[#F7F4EA]/55 block text-xs">Email</span>
-                {contact?.email || 'info@jalsasalana.ug'}
+                {contact?.email || 'info@jalsasalana.org'}
               </p>
               <p>
                 <span className="text-[#F7F4EA]/55 block text-xs">Telephone</span>

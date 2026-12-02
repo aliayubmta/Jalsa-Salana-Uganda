@@ -87,7 +87,7 @@ export function ContactPage() {
                 <Mail className="w-4 h-4 text-[#C5A24F] mt-1 shrink-0" />
                 <div>
                   <p className="text-xs text-[#F7F4EA]/60">Official Email</p>
-                  <p className="font-medium">{contact?.email || 'info@jalsasalana.ug'}</p>
+                  <p className="font-medium">{contact?.email || 'info@jalsasalana.org'}</p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
@@ -101,7 +101,9 @@ export function ContactPage() {
                 <Globe className="w-4 h-4 text-[#C5A24F] mt-1 shrink-0" />
                 <div>
                   <p className="text-xs text-[#F7F4EA]/60">Official Website</p>
-                  <p className="font-medium">jalsasalana.ug</p>
+                  <p className="font-medium">
+                    {(contact?.website || 'jalsasalana.org').replace(/^https?:\/\//, '')}
+                  </p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
