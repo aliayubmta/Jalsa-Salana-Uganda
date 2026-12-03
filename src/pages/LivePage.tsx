@@ -116,7 +116,7 @@ export function LivePage() {
                     : 'text-[#063C30] hover:bg-white'
                 }`}
               >
-                Recorded Programmes ({recordedVideos.length})
+                Recorded Programmes{recordedVideos.length > 0 ? ` (${recordedVideos.length})` : ''}
               </button>
             </div>
 

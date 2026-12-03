@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { buildStaticBootstrap } from '../data/jalsaContent';
-import { BootstrapPayload, YouTubeChannelSource, YouTubeVideoEntry } from '../types/platform';
+import { BootstrapPayload } from '../types/platform';
 
 interface PlatformContextValue {
   data: BootstrapPayload;
@@ -29,44 +29,25 @@ function parseRoute(pathname: string): { langPrefix: string | null; cleanPath: s
   return { langPrefix: null, cleanPath: pathname || '/' };
 }
 
+function getInitialLocationPath(): string {
+  const params = new URLSearchParams(window.location.search);
+  const redirected = params.get('p');
+  if (redirected && redirected.startsWith('/')) {
+    const cleanTarget = redirected;
+    window.history.replaceState({}, '', cleanTarget);
+    return cleanTarget.split('?')[0] || '/';
+  }
+  return window.location.pathname;
+}
+
 export function PlatformProvider({ children }: { children: React.ReactNode }) {
-  const initialParsed = parseRoute(window.location.pathname);
+  const initialParsed = parseRoute(getInitialLocationPath());
   const [lang, setLangState] = useState<string>(initialParsed.langPrefix || 'en');
   const [currentPath, setCurrentPath] = useState<string>(initialParsed.cleanPath);
   const [editionSlug, setEditionSlug] = useState<string>('2027');
-  const [youtubeOverride, setYoutubeOverride] = useState<{
-    channel: YouTubeChannelSource;
-    recordedVideos: YouTubeVideoEntry[];
-  } | null>(null);
 
-  const fetchYouTubeFeed = useCallback(async () => {
-    try {
-      const res = await fetch('/api/youtube');
-      if (!res.ok) return;
-      const json = await res.json();
-      if (json?.channel) {
-        setYoutubeOverride({
-          channel: json.channel,
-          recordedVideos: Array.isArray(json.recordedVideos) ? json.recordedVideos : [],
-        });
-      }
-    } catch {
-      // Non-blocking: static Hill TV defaults remain active
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchYouTubeFeed();
-  }, [fetchYouTubeFeed]);
-
-  const baseData = buildStaticBootstrap(lang);
-  const data: BootstrapPayload = youtubeOverride
-    ? {
-        ...baseData,
-        youtubeChannel: youtubeOverride.channel,
-        recentRecordedVideos: youtubeOverride.recordedVideos,
-      }
-    : baseData;
+  const data = buildStaticBootstrap(lang);
+  const refreshBootstrap = useCallback(async () => {}, []);
 
   // Apply RTL/LTR direction on document
   useEffect(() => {
@@ -134,7 +115,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         navigate,
         setLanguage,
         setEditionSlug,
-        refreshBootstrap: fetchYouTubeFeed,
+        refreshBootstrap,
         t,
       }}
     >
