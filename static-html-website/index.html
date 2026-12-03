@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+    <title>37th Jalsa Salana Uganda 2027 — Official Digital Platform</title>
+    <meta
+      name="description"
+      content="Official platform for the 37th Jalsa Salana Uganda 2027 (8th–10th January 2027) at Rabwah Farm, Kyantamba, Kiboga District. Theme: Justice is the Key to Global Peace."
+    />
+    <meta property="og:title" content="37th Jalsa Salana Uganda 2027 — Official Digital Platform" />
+    <meta
+      property="og:description"
+      content="8th, 9th & 10th January 2027 · Rabwah Farm, Kyantamba, Kiboga District. Theme: Justice is the Key to Global Peace. Register, view the full programme, and watch live."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Jalsa Salana Uganda" />
+    <meta property="og:image" content="assets/aistudio/WhatsApp_Image_2026-11-23_at_00.21.02_45523b6d.jpeg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- Top Sticky Navigation & Announcement Strip -->
+      <div class="nav-wrapper no-print">
+        <div id="announcement-bar" class="announcement-bar">
+          <div class="container announcement-inner">
+            <div class="announcement-content">
+              <strong class="text-gold">37th Jalsa Salana Uganda 2027:</strong>
+              <span class="announcement-text">
+                8th, 9th &amp; 10th January 2027 · Rabwah Farm, Kyantamba, Kiboga District · Theme: Justice is the Key to Global Peace.
+              </span>
+              <a href="#programme" class="announcement-link" data-nav="/programme">View Programme</a>
+            </div>
+            <button
+              type="button"
+              id="dismiss-announcement"
+              class="icon-btn icon-btn-light"
+              aria-label="Dismiss announcement"
+            >
+              &times;
+            </button>
+          </div>
+        </div>
+
+        <header class="site-header">
+          <div class="container header-inner">
+            <a href="#home" class="brand-link" data-nav="/">
+              <img
+                src="assets/aistudio/WhatsApp_Image_2026-11-30_at_23.17.54_13faca7a.jpeg"
+                alt="Jalsa Salana Uganda"
+                class="brand-logo"
+              />
+              <span class="brand-name">Jalsa Salana Uganda</span>
+            </a>
+
+            <nav class="desktop-nav" aria-label="Primary navigation">
+              <a href="#home" class="nav-link" data-nav="/" data-i18n="nav.home">Home</a>
+              <a href="#about" class="nav-link" data-nav="/about" data-i18n="nav.about">About Jalsa</a>
+              <a href="#programme" class="nav-link" data-nav="/programme" data-i18n="nav.programme">Programme</a>
+              <a href="#live" class="nav-link" data-nav="/live" data-i18n="nav.livestream">Live</a>
+              <a href="#contact" class="nav-link" data-nav="/contact" data-i18n="nav.contact">Contact</a>
+            </nav>
+
+            <div class="header-actions">
+              <a href="#registration" class="btn btn-primary btn-sm" data-nav="/registration" data-i18n="cta.registerNow">
+                Register Now
+              </a>
+              <button
+                type="button"
+                id="mobile-menu-toggle"
+                class="mobile-menu-btn"
+                aria-label="Open navigation menu"
+                aria-expanded="false"
+              >
+                <span class="hamburger-lines"><span></span><span></span><span></span></span>
+              </button>
+            </div>
+          </div>
+
+          <div id="mobile-drawer" class="mobile-drawer hidden">
+            <div class="container">
+              <div class="drawer-grid" id="drawer-links"></div>
+              <div class="drawer-lang-row">
+                <span class="drawer-lang-label">Language</span>
+                <div class="lang-pills" id="drawer-lang-buttons"></div>
+              </div>
+            </div>
+          </div>
+        </header>
+      </div>
+
+      <!-- Dynamic Page Container -->
+      <main id="app-main" class="app-main"></main>
+
+      <!-- Official Footer -->
+      <footer class="site-footer no-print">
+        <div class="container footer-grid">
+          <div class="footer-brand-col">
+            <a href="#home" class="brand-link" data-nav="/">
+              <img
+                src="assets/aistudio/WhatsApp_Image_2026-11-30_at_23.17.54_13faca7a.jpeg"
+                alt="Jalsa Salana Uganda"
+                class="brand-logo"
+              />
+              <span class="brand-name brand-name-light">Jalsa Salana Uganda</span>
+            </a>
+            <p class="footer-desc">
+              The official digital home of the 37th Jalsa Salana Uganda (8th–10th January 2027) at
+              Rabwah Farm, Kyantamba, Kiboga District.
+            </p>
+            <div class="footer-lang-wrap">
+              <label for="footer-language" class="footer-lang-label">Site Language</label>
+              <select id="footer-language" class="footer-lang-select">
+                <option value="en">English</option>
+                <option value="lg">Oluganda</option>
+                <option value="sw">Kiswahili</option>
+                <option value="ar">العربية</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="footer-heading">The Gathering</h3>
+            <ul class="footer-links">
+              <li><a href="#about" data-nav="/about">About Jalsa Salana</a></li>
+              <li><a href="#programme" data-nav="/programme">Programme Timetable</a></li>
+              <li><a href="#speakers" data-nav="/speakers">Speakers &amp; Guests</a></li>
+              <li><a href="#live" data-nav="/live">Live Streaming</a></li>
+              <li><a href="#gallery" data-nav="/gallery">Media Gallery</a></li>
+              <li><a href="#news" data-nav="/news">News &amp; Announcements</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 class="footer-heading">Attendance &amp; Service</h3>
+            <ul class="footer-links">
+              <li><a href="#registration" data-nav="/registration">Participant Registration</a></li>
+              <li><a href="#venue" data-nav="/venue">Venue &amp; Directions</a></li>
+              <li><a href="#volunteer" data-nav="/volunteer">Volunteer Registration</a></li>
+              <li><a href="#contact" data-nav="/contact">Contact &amp; Enquiries</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 class="footer-heading">Official Desk</h3>
+            <div class="footer-contact-list">
+              <div>
+                <span class="footer-meta-label">Organiser</span>
+                <p>Ahmadiyya Muslim Community Uganda</p>
+              </div>
+              <div>
+                <span class="footer-meta-label">Location</span>
+                <p>Rabwah Farm, Kyantamba, Kiboga District, Uganda</p>
+              </div>
+              <div>
+                <span class="footer-meta-label">Email</span>
+                <a href="mailto:info@jalsasalana.org">info@jalsasalana.org</a>
+              </div>
+              <div>
+                <span class="footer-meta-label">Telephone</span>
+                <a href="tel:+256776131529">+256 776 131529</a>
+              </div>
+              <div>
+                <span class="footer-meta-label">Broadcast</span>
+                <p>HILL TV (Sami Wa Basri Uganda Dept)</p>
+              </div>
+            </div>
+            <div class="footer-socials">
+              <a href="https://www.youtube.com/@samiwabasriugandatrueislam688" target="_blank" rel="noopener noreferrer">YouTube (Hill TV)</a>
+              <a href="https://instagram.com/JalsaUganda" target="_blank" rel="noopener noreferrer">Instagram</a>
+              <a href="https://tiktok.com/@JalsaUganda" target="_blank" rel="noopener noreferrer">TikTok</a>
+              <a href="https://x.com/JalsaUganda" target="_blank" rel="noopener noreferrer">X (@JalsaUganda)</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="container footer-affiliated">
+          <span class="footer-affiliated-label">Affiliated Websites</span>
+          <div class="footer-affiliated-links">
+            <a href="https://www.alislam.org" target="_blank" rel="noopener noreferrer">Al Islam</a>
+            <a href="https://www.khalifatulmasih.org" target="_blank" rel="noopener noreferrer">Khalifatul Masih</a>
+            <a href="https://www.humanityfirst.org" target="_blank" rel="noopener noreferrer">Humanity First</a>
+            <a href="https://www.mta.tv" target="_blank" rel="noopener noreferrer">MTA International</a>
+          </div>
+        </div>
+
+        <div class="container footer-bottom">
+          <p>&copy; <span id="copyright-year">2026</span> Ahmadiyya Muslim Community Uganda. All rights reserved.</p>
+          <div class="footer-legal-actions">
+            <button type="button" id="open-privacy">Privacy Policy</button>
+            <button type="button" id="open-terms">Terms &amp; Conditions</button>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Reusable Modal Overlay -->
+    <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card" id="modal-content"></div>
+    </div>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
