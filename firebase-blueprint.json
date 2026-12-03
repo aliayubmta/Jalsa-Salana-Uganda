@@ -1,0 +1,192 @@
+{
+  "entities": {
+    "Registration": {
+      "title": "Registration",
+      "description": "Delegate registration submission and digital QR pass record for the 37th Jalsa Salana Uganda 2027.",
+      "type": "object",
+      "properties": {
+        "referenceCode": {
+          "type": "string",
+          "description": "Unique Jalsa Salana delegate reference code.",
+          "minLength": 13,
+          "maxLength": 24,
+          "pattern": "^JSU-2027-[A-Z0-9]{4,10}$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Primary participant full name.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Participant email address.",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "description": "Participant telephone or WhatsApp number.",
+          "minLength": 6,
+          "maxLength": 32
+        },
+        "country": {
+          "type": "string",
+          "description": "Country of origin.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "cityRegion": {
+          "type": "string",
+          "description": "City, Jamaat, or district.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "categoryName": {
+          "type": "string",
+          "description": "Participant category label.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "participantScope": {
+          "type": "string",
+          "enum": ["local", "international"],
+          "description": "Whether the delegate is attending locally from Uganda or internationally."
+        },
+        "registrationType": {
+          "type": "string",
+          "enum": ["individual", "family"],
+          "description": "Individual or family registration."
+        },
+        "gender": {
+          "type": "string",
+          "description": "Optional gender for separate seating and hospitality.",
+          "maxLength": 24
+        },
+        "ageGroup": {
+          "type": "string",
+          "description": "Optional participant age group.",
+          "maxLength": 32
+        },
+        "familyMembers": {
+          "type": "array",
+          "description": "Bounded list of up to 15 accompanying family member names and age groups."
+        },
+        "accommodationRequired": {
+          "type": "boolean",
+          "description": "Whether official accommodation guidance or lodging is requested."
+        },
+        "accommodationPreference": {
+          "type": "string",
+          "description": "Accommodation notes or preferences.",
+          "maxLength": 240
+        },
+        "accessibilityNeeds": {
+          "type": "string",
+          "description": "Accessibility or medical assistance requirements.",
+          "maxLength": 300
+        },
+        "dietaryOrSpecialNotes": {
+          "type": "string",
+          "description": "Dietary or hospitality notes.",
+          "maxLength": 300
+        },
+        "qrToken": {
+          "type": "string",
+          "description": "Unique QR check-in verification token.",
+          "minLength": 10,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "checked_in", "cancelled"],
+          "description": "Delegate check-in lifecycle status."
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Optional authenticated submitter UID when signed in.",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of registration creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "referenceCode",
+        "fullName",
+        "email",
+        "phone",
+        "country",
+        "cityRegion",
+        "categoryName",
+        "participantScope",
+        "registrationType",
+        "gender",
+        "ageGroup",
+        "familyMembers",
+        "accommodationRequired",
+        "accommodationPreference",
+        "accessibilityNeeds",
+        "dietaryOrSpecialNotes",
+        "qrToken",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Jalsa Salana Digital Team organizer account allowed to manage and export registrations.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified organizer email address.",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["organizer"],
+          "description": "Organizer role identifier."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Organizer display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when organizer record was created."
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/registrations/{registrationId}": {
+      "schema": {
+        "$ref": "#/entities/Registration"
+      },
+      "description": "Delegate registrations submitted through the Jalsa Salana Uganda 2027 registration form."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Verified organizer identities authorized to inspect, check in, and export delegate registrations."
+    }
+  }
+}

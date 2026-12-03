@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
+import { Globe } from 'lucide-react';
 import { usePlatform } from '../context/PlatformContext';
 import { BrandMark } from './BrandMark';
 
 export function Footer() {
-  const { data, editionSlug, setEditionSlug, navigate } = usePlatform();
+  const { data, lang, setLanguage, navigate } = usePlatform();
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
 
-  const branding = data?.settings?.site_branding;
-  const contact = data?.settings?.contact_info;
-  const editions = data?.editions || [];
+  const branding = data.settings.site_branding;
+  const contact = data.settings.contact_info;
+  const languages = data.languages;
 
   const socialEntries = [
     { label: 'YouTube (Hill TV)', url: contact?.socialLinks?.youtube },
@@ -29,7 +30,7 @@ export function Footer() {
     <footer className="bg-[#063C30] text-[#F7F4EA] border-t border-[#C5A24F]/30 no-print">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
-          {/* Brand & Edition Switcher */}
+          {/* Brand & Language Selector */}
           <div className="space-y-4">
             <BrandMark
               logoUrl={branding?.officialLogoUrl}
@@ -40,23 +41,26 @@ export function Footer() {
               {branding?.footerDescription ||
                 'The official digital home of the 37th Jalsa Salana Uganda (8th–10th January 2027) at Rabwah Farm, Kyantamba, Kiboga District.'}
             </p>
-            {editions.length > 0 && (
+            {languages.length > 0 && (
               <div className="pt-2">
-                <label htmlFor="footer-edition" className="block text-xs text-[#C5A24F] mb-1.5">
-                  Event Edition
+                <label htmlFor="footer-language" className="block text-xs text-[#C5A24F] mb-1.5">
+                  Site Language
                 </label>
-                <select
-                  id="footer-edition"
-                  value={editionSlug}
-                  onChange={(e) => setEditionSlug(e.target.value)}
-                  className="bg-[#0B5944] border border-[#C5A24F]/40 text-[#F7F4EA] text-xs rounded-lg px-3 py-2 focus:outline-none cursor-pointer"
-                >
-                  {editions.map((ed) => (
-                    <option key={ed.id} value={ed.slug}>
-                      {ed.title} ({ed.year})
-                    </option>
-                  ))}
-                </select>
+                <div className="inline-flex items-center gap-2 bg-[#0B5944] border border-[#C5A24F]/40 rounded-lg px-3 py-1.5">
+                  <Globe className="w-3.5 h-3.5 text-[#C5A24F]" aria-hidden="true" />
+                  <select
+                    id="footer-language"
+                    value={lang}
+                    onChange={(e) => setLanguage(e.target.value)}
+                    className="bg-transparent text-[#F7F4EA] text-xs font-medium focus:outline-none cursor-pointer"
+                  >
+                    {languages.map((l) => (
+                      <option key={l.code} value={l.code} className="text-[#063C30]">
+                        {l.nativeName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             )}
           </div>
@@ -77,6 +81,7 @@ export function Footer() {
               ].map((link) => (
                 <li key={link.path}>
                   <button
+                    type="button"
                     onClick={() => navigate(link.path)}
                     className="hover:text-[#C5A24F] transition-colors cursor-pointer"
                   >
@@ -98,10 +103,10 @@ export function Footer() {
                 { path: '/venue', label: 'Venue & Directions' },
                 { path: '/volunteer', label: 'Volunteer Registration' },
                 { path: '/contact', label: 'Contact & Enquiries' },
-                { path: '/admin', label: 'Administrator Portal' },
               ].map((link) => (
                 <li key={link.path}>
                   <button
+                    type="button"
                     onClick={() => navigate(link.path)}
                     className="hover:text-[#C5A24F] transition-colors cursor-pointer"
                   >
@@ -128,11 +133,21 @@ export function Footer() {
               </p>
               <p>
                 <span className="text-[#F7F4EA]/55 block text-xs">Email</span>
-                {contact?.email || 'info@jalsasalana.org'}
+                <a
+                  href={`mailto:${contact?.email || 'info@jalsasalana.org'}`}
+                  className="hover:text-[#C5A24F] transition-colors"
+                >
+                  {contact?.email || 'info@jalsasalana.org'}
+                </a>
               </p>
               <p>
                 <span className="text-[#F7F4EA]/55 block text-xs">Telephone</span>
-                {contact?.phone || '+256 776 131529'}
+                <a
+                  href="tel:+256776131529"
+                  className="hover:text-[#C5A24F] transition-colors"
+                >
+                  {contact?.phone || '+256 776 131529'}
+                </a>
               </p>
               {contact?.broadcastPartner && (
                 <p>
@@ -185,12 +200,14 @@ export function Footer() {
           </p>
           <div className="flex items-center gap-5">
             <button
+              type="button"
               onClick={() => setLegalModal('privacy')}
               className="hover:text-[#C5A24F] transition-colors cursor-pointer"
             >
               Privacy Policy
             </button>
             <button
+              type="button"
               onClick={() => setLegalModal('terms')}
               className="hover:text-[#C5A24F] transition-colors cursor-pointer"
             >
@@ -220,6 +237,7 @@ export function Footer() {
             </p>
             <div className="mt-6 flex justify-end">
               <button
+                type="button"
                 onClick={() => setLegalModal(null)}
                 className="px-5 py-2 bg-[#063C30] text-[#F7F4EA] text-sm font-medium rounded-lg hover:bg-[#0B5944] cursor-pointer"
               >

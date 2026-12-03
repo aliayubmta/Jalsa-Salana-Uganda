@@ -1,0 +1,189 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'aliayub.mta@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isValidRegistration(data) {
+      return data.keys().hasAll([
+          'referenceCode',
+          'fullName',
+          'email',
+          'phone',
+          'country',
+          'cityRegion',
+          'categoryName',
+          'participantScope',
+          'registrationType',
+          'gender',
+          'ageGroup',
+          'familyMembers',
+          'accommodationRequired',
+          'accommodationPreference',
+          'accessibilityNeeds',
+          'dietaryOrSpecialNotes',
+          'qrToken',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'referenceCode',
+          'fullName',
+          'email',
+          'phone',
+          'country',
+          'cityRegion',
+          'categoryName',
+          'participantScope',
+          'registrationType',
+          'gender',
+          'ageGroup',
+          'familyMembers',
+          'accommodationRequired',
+          'accommodationPreference',
+          'accessibilityNeeds',
+          'dietaryOrSpecialNotes',
+          'qrToken',
+          'status',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.referenceCode is string
+        && data.referenceCode.size() >= 13
+        && data.referenceCode.size() <= 24
+        && data.referenceCode.matches('^JSU-2027-[A-Z0-9]{4,10}$')
+        && data.fullName is string
+        && data.fullName.size() >= 2
+        && data.fullName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 160
+        && data.phone is string
+        && data.phone.size() >= 6
+        && data.phone.size() <= 32
+        && data.country is string
+        && data.country.size() >= 2
+        && data.country.size() <= 80
+        && data.cityRegion is string
+        && data.cityRegion.size() <= 120
+        && data.categoryName is string
+        && data.categoryName.size() >= 1
+        && data.categoryName.size() <= 80
+        && data.participantScope in ['local', 'international']
+        && data.registrationType in ['individual', 'family']
+        && data.gender is string
+        && data.gender.size() <= 24
+        && data.ageGroup is string
+        && data.ageGroup.size() <= 32
+        && data.familyMembers is list
+        && data.familyMembers.size() <= 15
+        && (data.familyMembers.size() == 0 || data.familyMembers[0] is map)
+        && data.accommodationRequired is bool
+        && data.accommodationPreference is string
+        && data.accommodationPreference.size() <= 240
+        && data.accessibilityNeeds is string
+        && data.accessibilityNeeds.size() <= 300
+        && data.dietaryOrSpecialNotes is string
+        && data.dietaryOrSpecialNotes.size() <= 300
+        && data.qrToken is string
+        && data.qrToken.size() >= 10
+        && data.qrToken.size() <= 80
+        && data.qrToken.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.status in ['confirmed', 'checked_in', 'cancelled']
+        && (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'displayName', 'createdAt'])
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 160
+        && data.role == 'organizer'
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120))
+        && data.createdAt is timestamp;
+    }
+
+    // Public registration creation + strictly organizer-scoped reads/updates/deletes
+    match /registrations/{registrationId} {
+      allow get: if isValidId(registrationId) && (
+        isAdmin()
+        || (
+          isSignedIn()
+          && request.auth.token.email_verified == true
+          && 'ownerUid' in existing()
+          && existing().ownerUid != ''
+          && existing().ownerUid == request.auth.uid
+        )
+      );
+
+      allow list: if isAdmin();
+
+      allow create: if isValidId(registrationId)
+        && isValidRegistration(incoming())
+        && incoming().status == 'confirmed'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (!('ownerUid' in incoming()) || incoming().ownerUid == '' || (isSignedIn() && incoming().ownerUid == request.auth.uid));
+
+      allow update: if isValidId(registrationId)
+        && isAdmin()
+        && isValidRegistration(incoming())
+        && existing().status != 'cancelled'
+        && incoming().referenceCode == existing().referenceCode
+        && incoming().qrToken == existing().qrToken
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isValidId(registrationId) && isAdmin();
+    }
+
+    // Organizer allowlist
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId)
+        && isAdmin()
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(adminId)
+        && isAdmin()
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName']);
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+  }
+}

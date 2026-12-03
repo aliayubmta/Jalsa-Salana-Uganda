@@ -1,32 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Play, X } from 'lucide-react';
-import { usePlatform } from '../context/PlatformContext';
-import { MediaAssetItem } from '../types/platform';
+import { MEDIA_ASSETS } from '../data/jalsaContent';
 import { SafeImage } from '../components/SafeImage';
 
 export function GalleryPage() {
-  const { editionSlug } = usePlatform();
-  const [media, setMedia] = useState<MediaAssetItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const media = MEDIA_ASSETS;
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [yearFilter, setYearFilter] = useState('all');
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    fetch(`/api/public/gallery?edition=${encodeURIComponent(editionSlug)}`)
-      .then((r) => r.json())
-      .then((json) => {
-        if (active) setMedia(json.media || []);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [editionSlug]);
 
   const categories = Array.from(new Set(media.map((m) => m.category)));
   const years = Array.from(new Set(media.map((m) => m.eventYear))).sort((a, b) => b - a);
@@ -82,13 +63,7 @@ export function GalleryPage() {
         </div>
       </header>
 
-      {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="aspect-[4/3] bg-white rounded-2xl animate-pulse" />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
+      {filtered.length === 0 ? (
         <div className="bg-white border border-[#063C30]/12 rounded-2xl p-12 text-center">
           <p className="font-display text-xl text-[#063C30]">No media matched your selection.</p>
         </div>
@@ -96,6 +71,7 @@ export function GalleryPage() {
         <div className="columns-1 sm:columns-2 lg:columns-3 gap-5 space-y-5">
           {filtered.map((item, idx) => (
             <button
+              type="button"
               key={item.id}
               onClick={() => setActiveIndex(idx)}
               className="break-inside-avoid block w-full text-left bg-white border border-[#063C30]/12 rounded-2xl overflow-hidden hover:border-[#C5A24F] transition-colors cursor-pointer"
@@ -146,6 +122,7 @@ export function GalleryPage() {
               </span>
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={() =>
                     setActiveIndex((activeIndex - 1 + filtered.length) % filtered.length)
                   }
@@ -155,6 +132,7 @@ export function GalleryPage() {
                   <ChevronLeft className="w-5 h-5" />
                 </button>
                 <button
+                  type="button"
                   onClick={() => setActiveIndex((activeIndex + 1) % filtered.length)}
                   aria-label="Next item"
                   className="p-1.5 hover:bg-white/10 rounded-lg cursor-pointer"
@@ -162,6 +140,7 @@ export function GalleryPage() {
                   <ChevronRight className="w-5 h-5" />
                 </button>
                 <button
+                  type="button"
                   onClick={() => setActiveIndex(null)}
                   aria-label="Close lightbox"
                   className="p-1.5 hover:bg-white/10 rounded-lg cursor-pointer"

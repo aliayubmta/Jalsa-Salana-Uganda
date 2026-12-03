@@ -1,36 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Megaphone, Search, Share2, X } from 'lucide-react';
-import { usePlatform } from '../context/PlatformContext';
-import { AnnouncementItem, NewsArticleItem } from '../types/platform';
+import { ANNOUNCEMENTS, NEWS_ARTICLES } from '../data/jalsaContent';
+import { NewsArticleItem } from '../types/platform';
 import { SafeImage } from '../components/SafeImage';
 
 export function NewsPage() {
-  const { editionSlug } = usePlatform();
-  const [articles, setArticles] = useState<NewsArticleItem[]>([]);
-  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const articles = NEWS_ARTICLES;
+  const announcements = ANNOUNCEMENTS;
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [selected, setSelected] = useState<NewsArticleItem | null>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    fetch(`/api/public/news?edition=${encodeURIComponent(editionSlug)}`)
-      .then((r) => r.json())
-      .then((json) => {
-        if (!active) return;
-        setArticles(json.articles || []);
-        setAnnouncements(json.announcements || []);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [editionSlug]);
 
   const categories = Array.from(new Set(articles.map((a) => a.category)));
   const filtered = articles.filter((a) => {
@@ -127,13 +107,7 @@ export function NewsPage() {
       )}
 
       {/* Articles Grid */}
-      {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {[1, 2].map((i) => (
-            <div key={i} className="h-72 bg-white rounded-2xl animate-pulse" />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
+      {filtered.length === 0 ? (
         <div className="bg-white border border-[#063C30]/12 rounded-2xl p-10 text-center">
           <p className="font-display text-xl text-[#063C30]">No articles matched your query.</p>
         </div>
@@ -148,7 +122,7 @@ export function NewsPage() {
                 <SafeImage
                   src={article.coverImageUrl}
                   alt={article.title}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover object-top"
                 />
               </div>
               <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
@@ -172,12 +146,14 @@ export function NewsPage() {
 
                 <div className="flex items-center justify-between pt-3 border-t border-[#063C30]/10">
                   <button
+                    type="button"
                     onClick={() => setSelected(article)}
                     className="text-sm font-semibold text-[#063C30] hover:text-[#0B5944] cursor-pointer"
                   >
                     Read Full Article
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleShare(article)}
                     className="inline-flex items-center gap-1.5 text-xs text-[#0B5944] hover:text-[#063C30] cursor-pointer"
                   >
@@ -204,6 +180,7 @@ export function NewsPage() {
                 {new Date(selected.publishedAt).toLocaleDateString('en-UG', { dateStyle: 'long' })}
               </span>
               <button
+                type="button"
                 onClick={() => setSelected(null)}
                 aria-label="Close"
                 className="p-1.5 rounded-lg hover:bg-[#E7EEE8] cursor-pointer"

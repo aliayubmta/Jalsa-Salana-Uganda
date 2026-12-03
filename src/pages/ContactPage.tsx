@@ -3,56 +3,26 @@ import { CheckCircle2, Globe, Mail, MapPin, Phone, Radio } from 'lucide-react';
 import { usePlatform } from '../context/PlatformContext';
 
 export function ContactPage() {
-  const { data, editionSlug } = usePlatform();
-  const contact = data?.settings?.contact_info;
+  const { data } = usePlatform();
+  const contact = data.settings.contact_info;
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
-  const [websiteUrl, setWebsiteUrl] = useState(''); // Honeypot
-
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg(null);
-    setSubmitting(true);
-
-    try {
-      const res = await fetch('/api/public/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          editionSlug,
-          fullName,
-          email,
-          phone,
-          subject,
-          message,
-          websiteUrl,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setErrorMsg(json.error || 'Could not send enquiry.');
-        return;
-      }
-      setSent(true);
-      setFullName('');
-      setEmail('');
-      setPhone('');
-      setSubject('');
-      setMessage('');
-    } catch {
-      setErrorMsg('Network error while sending message.');
-    } finally {
-      setSubmitting(false);
-    }
+    setSent(true);
   };
+
+  const mailtoHref = `mailto:${contact?.email || 'info@jalsasalana.org'}?subject=${encodeURIComponent(
+    `[Jalsa 2027 Enquiry] ${subject}`
+  )}&body=${encodeURIComponent(
+    `From: ${fullName} (${email}${phone ? `, ${phone}` : ''})\n\n${message}`
+  )}`;
 
   const socialLinks = [
     { label: 'YouTube (Hill TV)', url: contact?.socialLinks?.youtube },
@@ -87,14 +57,21 @@ export function ContactPage() {
                 <Mail className="w-4 h-4 text-[#C5A24F] mt-1 shrink-0" />
                 <div>
                   <p className="text-xs text-[#F7F4EA]/60">Official Email</p>
-                  <p className="font-medium">{contact?.email || 'info@jalsasalana.org'}</p>
+                  <a
+                    href={`mailto:${contact?.email || 'info@jalsasalana.org'}`}
+                    className="font-medium hover:text-[#C5A24F]"
+                  >
+                    {contact?.email || 'info@jalsasalana.org'}
+                  </a>
                 </div>
               </div>
               <div className="flex items-start gap-3">
                 <Phone className="w-4 h-4 text-[#C5A24F] mt-1 shrink-0" />
                 <div>
                   <p className="text-xs text-[#F7F4EA]/60">Telephone</p>
-                  <p className="font-medium">{contact?.phone || '+256 776 131529'}</p>
+                  <a href="tel:+256776131529" className="font-medium hover:text-[#C5A24F]">
+                    {contact?.phone || '+256 776 131529'}
+                  </a>
                 </div>
               </div>
               <div className="flex items-start gap-3">
@@ -150,35 +127,42 @@ export function ContactPage() {
         {/* Contact Form */}
         <div className="lg:col-span-7 bg-white border border-[#063C30]/12 rounded-2xl p-6 sm:p-8">
           {sent ? (
-            <div className="py-10 text-center space-y-3">
+            <div className="py-10 text-center space-y-4">
               <CheckCircle2 className="w-10 h-10 text-[#0B5944] mx-auto" />
               <h2 className="font-display text-2xl font-semibold text-[#063C30]">
-                Enquiry Submitted
+                Enquiry Ready for Secretariat
               </h2>
               <p className="text-sm text-[#172A26]/75 max-w-md mx-auto">
-                Thank you for reaching out. Your message has been logged for review by the
-                Secretariat.
+                Click below to send your formatted enquiry directly to{' '}
+                <strong>{contact?.email || 'info@jalsasalana.org'}</strong> or reach our desk on{' '}
+                <strong>+256 776 131529</strong>.
               </p>
-              <button
-                onClick={() => setSent(false)}
-                className="px-4 py-2 bg-[#063C30] text-[#F7F4EA] text-xs font-semibold rounded-lg cursor-pointer"
-              >
-                Send Another Message
-              </button>
+              <div className="flex flex-wrap justify-center gap-3 pt-2">
+                <a
+                  href={mailtoHref}
+                  className="px-4 py-2.5 bg-[#063C30] text-[#F7F4EA] text-xs font-semibold rounded-lg inline-flex items-center gap-2 hover:bg-[#0B5944]"
+                >
+                  <Mail className="w-4 h-4" />
+                  <span>Open Email Draft</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSent(false);
+                    setFullName('');
+                    setEmail('');
+                    setPhone('');
+                    setSubject('');
+                    setMessage('');
+                  }}
+                  className="px-4 py-2.5 bg-[#F7F4EA] border border-[#063C30]/15 text-[#063C30] text-xs font-semibold rounded-lg cursor-pointer"
+                >
+                  Write Another Enquiry
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
-              <input
-                type="text"
-                name="websiteUrl"
-                value={websiteUrl}
-                onChange={(e) => setWebsiteUrl(e.target.value)}
-                tabIndex={-1}
-                autoComplete="off"
-                className="hidden"
-                aria-hidden="true"
-              />
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="contact-name" className="block text-xs font-medium text-[#172A26] mb-1">
@@ -251,19 +235,12 @@ export function ContactPage() {
                 />
               </div>
 
-              {errorMsg && (
-                <div className="bg-red-50 border border-red-200 text-red-800 text-sm px-4 py-3 rounded-lg">
-                  {errorMsg}
-                </div>
-              )}
-
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="px-6 py-3 bg-[#063C30] hover:bg-[#0B5944] text-[#F7F4EA] text-sm font-semibold rounded-lg disabled:opacity-60 cursor-pointer"
+                  className="px-6 py-3 bg-[#063C30] hover:bg-[#0B5944] text-[#F7F4EA] text-sm font-semibold rounded-lg cursor-pointer"
                 >
-                  {submitting ? 'Sending...' : 'Send Enquiry'}
+                  Prepare Enquiry
                 </button>
               </div>
             </form>

@@ -34,9 +34,9 @@ export function AboutPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
         <div className="lg:col-span-6 rounded-2xl overflow-hidden border border-[#063C30]/12 min-h-[320px]">
           <SafeImage
-            src="/src/assets/images/about_jalsa_heritage_1796109808422.jpg"
-            alt="Scholarly study and books at Jalsa Salana exhibition"
-            className="w-full h-full object-cover"
+            src="/assets/aistudio/whats_is_this_spiritual_gathering_be3b0600.jpeg"
+            alt="Civic leaders, clergy, and community members gathered at Jalsa Salana Uganda"
+            className="w-full h-full object-cover object-top"
           />
         </div>
         <div className="lg:col-span-6 bg-white border border-[#063C30]/12 rounded-2xl p-6 sm:p-8 flex flex-col justify-center space-y-5">

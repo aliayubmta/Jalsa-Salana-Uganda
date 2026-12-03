@@ -1,130 +1,91 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
-import { auth, googleAuthProvider } from '../lib/firebase';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db, googleSignIn, googleSignOut } from '../lib/firebase';
 
-export interface DbAdminProfile {
-  id: number;
-  uid: string;
-  email: string;
-  displayName: string | null;
-  roleSlug: string;
-  isActive: boolean;
-}
-
-export interface RoleSummary {
-  slug: string;
-  name: string;
-  description: string;
-  permissions: readonly string[];
-}
+export const PRIMARY_ORGANIZER_EMAIL = 'aliayub.mta@gmail.com';
 
 interface AuthContextValue {
-  firebaseUser: User | null;
-  dbUser: DbAdminProfile | null;
-  role: RoleSummary | null;
-  loading: boolean;
+  user: User | null;
+  authReady: boolean;
+  isOrganizer: boolean;
+  isLoggingIn: boolean;
   authError: string | null;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<User | null>;
   logout: () => Promise<void>;
-  getToken: () => Promise<string | null>;
-  refreshProfile: () => Promise<void>;
-  hasPermission: (perm: string) => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
-  const [dbUser, setDbUser] = useState<DbAdminProfile | null>(null);
-  const [role, setRole] = useState<RoleSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isOrganizer, setIsOrganizer] = useState(false);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const fetchBackendProfile = useCallback(async (user: User) => {
-    try {
-      const token = await user.getIdToken();
-      const res = await fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        setAuthError(body.error || 'Unable to verify administrator profile.');
-        setDbUser(null);
-        setRole(null);
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (nextUser) => {
+      setUser(nextUser);
+      if (!nextUser || !nextUser.emailVerified) {
+        setIsOrganizer(false);
+        setAuthReady(true);
         return;
       }
-      const data = await res.json();
-      setDbUser(data.user);
-      setRole(data.role);
-      setAuthError(null);
-    } catch {
-      setAuthError('Network error while checking permissions.');
-    }
-  }, []);
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      setFirebaseUser(user);
-      if (user) {
-        await fetchBackendProfile(user);
-      } else {
-        setDbUser(null);
-        setRole(null);
+      if (nextUser.email === PRIMARY_ORGANIZER_EMAIL) {
+        setIsOrganizer(true);
+        setAuthReady(true);
+        return;
       }
-      setLoading(false);
+
+      try {
+        const snap = await getDoc(doc(db, 'admins', nextUser.uid));
+        setIsOrganizer(snap.exists());
+      } catch {
+        setIsOrganizer(false);
+      } finally {
+        setAuthReady(true);
+      }
     });
+
     return () => unsub();
-  }, [fetchBackendProfile]);
+  }, []);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
+    setIsLoggingIn(true);
     try {
-      const result = await signInWithPopup(auth, googleAuthProvider);
-      await fetchBackendProfile(result.user);
+      return await googleSignIn();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Sign-in was cancelled or failed.';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Google sign-in was cancelled or could not be completed.';
       setAuthError(msg);
+      return null;
+    } finally {
+      setIsLoggingIn(false);
     }
-  }, [fetchBackendProfile]);
+  }, []);
 
   const logout = useCallback(async () => {
-    await signOut(auth);
-    setDbUser(null);
-    setRole(null);
+    await googleSignOut();
+    setUser(null);
+    setIsOrganizer(false);
+    setAuthError(null);
   }, []);
-
-  const getToken = useCallback(async () => {
-    if (!auth.currentUser) return null;
-    return auth.currentUser.getIdToken();
-  }, []);
-
-  const refreshProfile = useCallback(async () => {
-    if (auth.currentUser) {
-      await fetchBackendProfile(auth.currentUser);
-    }
-  }, [fetchBackendProfile]);
-
-  const hasPermission = useCallback(
-    (perm: string) => {
-      if (!role || !dbUser || dbUser.roleSlug === 'member') return false;
-      return role.permissions.includes('*') || role.permissions.includes(perm);
-    },
-    [role, dbUser]
-  );
 
   return (
     <AuthContext.Provider
       value={{
-        firebaseUser,
-        dbUser,
-        role,
-        loading,
+        user,
+        authReady,
+        isOrganizer,
+        isLoggingIn,
         authError,
         signInWithGoogle,
         logout,
-        getToken,
-        refreshProfile,
-        hasPermission,
       }}
     >
       {children}

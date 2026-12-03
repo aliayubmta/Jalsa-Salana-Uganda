@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { CheckCircle2, HandHeart } from 'lucide-react';
+import { CheckCircle2, HandHeart, Mail } from 'lucide-react';
 import { usePlatform } from '../context/PlatformContext';
 
 export function VolunteerPage() {
-  const { data, editionSlug } = usePlatform();
-  const departments = data?.volunteerDepartments || [];
+  const { data } = usePlatform();
+  const departments = data.volunteerDepartments;
 
   const [departmentId, setDepartmentId] = useState<string>('');
   const [fullName, setFullName] = useState('');
@@ -16,72 +16,75 @@ export function VolunteerPage() {
   const [experience, setExperience] = useState('');
   const [skills, setSkills] = useState('');
   const [additionalInfo, setAdditionalInfo] = useState('');
-  const [websiteUrl, setWebsiteUrl] = useState('');
-
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [referenceCode, setReferenceCode] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    setSubmitting(true);
+  const selectedDept = departments.find((d) => String(d.id) === departmentId);
 
-    try {
-      const res = await fetch('/api/public/volunteers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          editionSlug,
-          departmentId: Number(departmentId),
-          fullName,
-          email,
-          phone,
-          country,
-          cityRegion,
-          availability,
-          experience,
-          skills,
-          additionalInfo,
-          websiteUrl,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setErrorMsg(json.error || 'Could not submit application.');
-        return;
-      }
-      setSubmitted(true);
-    } catch {
-      setErrorMsg('Network error while submitting application.');
-    } finally {
-      setSubmitting(false);
-    }
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = `VOL-2027-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    setReferenceCode(code);
+    setSubmitted(true);
   };
 
   if (submitted) {
+    const mailBody = [
+      `Volunteer Reference: ${referenceCode}`,
+      `Name: ${fullName}`,
+      `Department: ${selectedDept?.name || 'General Service'}`,
+      `Availability: ${availability}`,
+      `Phone / WhatsApp: ${phone}`,
+      `Email: ${email}`,
+      `Location: ${cityRegion ? `${cityRegion}, ` : ''}${country}`,
+      skills ? `Skills: ${skills}` : '',
+      experience ? `Experience: ${experience}` : '',
+      additionalInfo ? `Notes: ${additionalInfo}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const mailtoHref = `mailto:info@jalsasalana.org?subject=${encodeURIComponent(
+      `Volunteer Application (${selectedDept?.name || 'Jalsa 2027'}) - ${fullName}`
+    )}&body=${encodeURIComponent(mailBody)}`;
+
     return (
       <div className="max-w-2xl mx-auto px-4 sm:px-6 py-16">
-        <div className="bg-white border border-[#C5A24F]/40 rounded-2xl p-8 text-center space-y-4">
+        <div className="bg-white border border-[#C5A24F]/40 rounded-2xl p-8 text-center space-y-5">
           <CheckCircle2 className="w-10 h-10 text-[#0B5944] mx-auto" />
-          <h1 className="font-display text-3xl font-bold text-[#063C30]">
-            Volunteer Application Received
-          </h1>
-          <p className="text-sm sm:text-base text-[#172A26]/80 leading-relaxed">
-            Jazakumullahu Ahsanal Jaza, {fullName}. Your volunteer application has been recorded for
-            review by the Volunteer Coordinator.
-          </p>
-          <button
-            onClick={() => {
-              setSubmitted(false);
-              setFullName('');
-              setEmail('');
-              setPhone('');
-            }}
-            className="px-5 py-2.5 bg-[#063C30] text-[#F7F4EA] text-xs font-semibold rounded-lg hover:bg-[#0B5944] cursor-pointer"
-          >
-            Submit Another Application
-          </button>
+          <div className="space-y-2">
+            <p className="font-mono text-xs text-[#0B5944] uppercase tracking-wider">
+              Ref: {referenceCode}
+            </p>
+            <h1 className="font-display text-3xl font-bold text-[#063C30]">
+              Volunteer Application Prepared
+            </h1>
+            <p className="text-sm sm:text-base text-[#172A26]/80 leading-relaxed">
+              Jazakumullahu Ahsanal Jaza, {fullName}. Please send your prepared details to the
+              Volunteer Desk via email or WhatsApp at <strong className="text-[#063C30]">+256 776 131529</strong>.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <a
+              href={mailtoHref}
+              className="px-5 py-2.5 bg-[#063C30] text-[#F7F4EA] text-xs font-semibold rounded-lg inline-flex items-center gap-2 hover:bg-[#0B5944]"
+            >
+              <Mail className="w-4 h-4" />
+              <span>Email Application to info@jalsasalana.org</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setSubmitted(false);
+                setFullName('');
+                setEmail('');
+                setPhone('');
+              }}
+              className="px-5 py-2.5 bg-[#F7F4EA] border border-[#063C30]/15 text-[#063C30] text-xs font-semibold rounded-lg hover:bg-[#E7EEE8] cursor-pointer"
+            >
+              Submit Another Application
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -98,8 +101,7 @@ export function VolunteerPage() {
           Volunteer Registration
         </h1>
         <p className="text-base text-[#172A26]/75 leading-relaxed">
-          Join the dedicated service teams caring for the guests of{' '}
-          {data?.edition.title || 'Jalsa Salana Uganda 2027'}.
+          Join the dedicated service teams caring for the guests of {data.edition.title}.
         </p>
       </header>
 
@@ -135,17 +137,6 @@ export function VolunteerPage() {
         onSubmit={handleSubmit}
         className="bg-white border border-[#063C30]/12 rounded-2xl p-6 sm:p-8 space-y-6"
       >
-        <input
-          type="text"
-          name="websiteUrl"
-          value={websiteUrl}
-          onChange={(e) => setWebsiteUrl(e.target.value)}
-          tabIndex={-1}
-          autoComplete="off"
-          className="hidden"
-          aria-hidden="true"
-        />
-
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="vol-dept" className="block text-xs font-medium text-[#172A26] mb-1">
@@ -294,19 +285,12 @@ export function VolunteerPage() {
           />
         </div>
 
-        {errorMsg && (
-          <div className="bg-red-50 border border-red-200 text-red-800 text-sm px-4 py-3 rounded-lg">
-            {errorMsg}
-          </div>
-        )}
-
         <div className="flex justify-end">
           <button
             type="submit"
-            disabled={submitting}
-            className="px-6 py-3 bg-[#063C30] hover:bg-[#0B5944] text-[#F7F4EA] text-sm font-semibold rounded-lg disabled:opacity-60 cursor-pointer"
+            className="px-6 py-3 bg-[#063C30] hover:bg-[#0B5944] text-[#F7F4EA] text-sm font-semibold rounded-lg cursor-pointer"
           >
-            {submitting ? 'Submitting...' : 'Submit Volunteer Application'}
+            Submit Volunteer Application
           </button>
         </div>
       </form>

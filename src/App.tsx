@@ -6,6 +6,7 @@
 import React from 'react';
 import { AuthProvider } from './context/AuthContext';
 import { PlatformProvider, usePlatform } from './context/PlatformContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { HomePage } from './pages/HomePage';
@@ -19,14 +20,9 @@ import { GalleryPage } from './pages/GalleryPage';
 import { NewsPage } from './pages/NewsPage';
 import { VolunteerPage } from './pages/VolunteerPage';
 import { ContactPage } from './pages/ContactPage';
-import { AdminDashboard } from './pages/admin/AdminDashboard';
 
 function PlatformShell() {
-  const { currentPath, loading, error, refreshBootstrap } = usePlatform();
-
-  if (currentPath.startsWith('/admin')) {
-    return <AdminDashboard />;
-  }
+  const { currentPath } = usePlatform();
 
   const renderPage = () => {
     switch (currentPath) {
@@ -60,33 +56,7 @@ function PlatformShell() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F4EA] text-[#172A26]">
       <Navbar />
-      <main className="flex-1">
-        {loading ? (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-20 space-y-6">
-            <div className="h-80 bg-[#063C30]/10 rounded-2xl animate-pulse" />
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="h-40 bg-white rounded-2xl animate-pulse" />
-              <div className="h-40 bg-white rounded-2xl animate-pulse" />
-              <div className="h-40 bg-white rounded-2xl animate-pulse" />
-            </div>
-          </div>
-        ) : error ? (
-          <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
-            <h1 className="font-display text-2xl font-semibold text-[#063C30]">
-              Unable to Load Platform Data
-            </h1>
-            <p className="text-sm text-[#172A26]/75">{error}</p>
-            <button
-              onClick={refreshBootstrap}
-              className="px-5 py-2.5 bg-[#063C30] text-[#F7F4EA] text-xs font-semibold rounded-lg cursor-pointer"
-            >
-              Retry Connection
-            </button>
-          </div>
-        ) : (
-          renderPage()
-        )}
-      </main>
+      <main className="flex-1">{renderPage()}</main>
       <Footer />
     </div>
   );
@@ -94,10 +64,12 @@ function PlatformShell() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <PlatformProvider>
-        <PlatformShell />
-      </PlatformProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <PlatformProvider>
+          <PlatformShell />
+        </PlatformProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

@@ -1,11 +1,8 @@
-import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import publicRoutes from './src/routes/public.ts';
-import adminRoutes from './src/routes/admin.ts';
-import { ensureDatabaseSeeded } from './src/db/seed.ts';
+import { getYouTubeChannelFeed } from './src/lib/youtube.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 const distIndexPath = path.resolve(process.cwd(), 'dist', 'index.html');
@@ -20,9 +17,8 @@ process.on('unhandledRejection', (reason) => {
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '1mb' }));
 
-  // Basic security headers (compatible with AI Studio iFrame preview)
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -33,15 +29,37 @@ async function startServer() {
     res.status(200).json({ status: 'ok' });
   });
 
-  // SEO endpoints
+  // Public Hill TV YouTube RSS + Live Feed (zero API key required)
+  app.get('/api/youtube', async (_req, res) => {
+    try {
+      const feed = await getYouTubeChannelFeed();
+      res.json(feed);
+    } catch {
+      res.status(200).json({
+        channel: {
+          name: 'HILL TV (Sami Wa Basri Uganda Dept)',
+          handleUrl: 'https://www.youtube.com/@samiwabasriugandatrueislam688',
+          liveUrl: 'https://www.youtube.com/@samiwabasriugandatrueislam688/live',
+          channelId: 'UCj7Lj5MsFVUwqFBli6kAxVw',
+          uploadsPlaylistId: 'UUj7Lj5MsFVUwqFBli6kAxVw',
+          liveEmbedUrl: 'https://www.youtube.com/embed/live_stream?channel=UCj7Lj5MsFVUwqFBli6kAxVw',
+          playlistEmbedUrl: 'https://www.youtube.com/embed/videoseries?list=UUj7Lj5MsFVUwqFBli6kAxVw',
+          isLiveNow: false,
+          liveVideoId: null,
+        },
+        recordedVideos: [],
+      });
+    }
+  });
+
   app.get('/robots.txt', (req, res) => {
-    const base = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
+    const base = `${req.protocol}://${req.get('host')}`;
     res.type('text/plain');
-    res.send(`User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: ${base}/sitemap.xml\n`);
+    res.send(`User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n`);
   });
 
   app.get('/sitemap.xml', (req, res) => {
-    const base = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
+    const base = `${req.protocol}://${req.get('host')}`;
     const paths = [
       '/',
       '/about',
@@ -65,10 +83,6 @@ async function startServer() {
     res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`);
   });
 
-  // API routes
-  app.use('/api/public', publicRoutes);
-  app.use('/api', adminRoutes);
-
   if (!isProduction) {
     const publicDir = path.resolve(process.cwd(), 'public');
     app.use(express.static(publicDir, { index: false }));
@@ -91,7 +105,6 @@ async function startServer() {
     });
   }
 
-  // Fallback Express error handler to prevent socket resets on unexpected route errors
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
     console.error('Unhandled request error:', err);
     if (!res.headersSent) {
@@ -100,16 +113,12 @@ async function startServer() {
   });
 
   const server = http.createServer(app);
-  // Keep alive longer than standard reverse proxy pools (60s) to avoid ECONNRESET races
   server.keepAliveTimeout = 65_000;
   server.headersTimeout = 66_000;
   server.requestTimeout = 30_000;
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Jalsa Salana Uganda server listening on port ${PORT}`);
-    ensureDatabaseSeeded().catch((err) => {
-      console.error('Background database warm-up error:', err);
-    });
   });
 }
 

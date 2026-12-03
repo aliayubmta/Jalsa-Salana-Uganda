@@ -1,64 +1,34 @@
 import React, { useEffect, useState } from 'react';
 import { Download, ExternalLink, Maximize2, Play, Radio, Tv, Video } from 'lucide-react';
 import { usePlatform } from '../context/PlatformContext';
-import { LivestreamItem, YouTubeChannelSource, YouTubeVideoEntry } from '../types/platform';
-
-const DEFAULT_CHANNEL: YouTubeChannelSource = {
-  name: 'HILL TV (Sami Wa Basri Uganda Dept)',
-  handleUrl: 'https://www.youtube.com/@samiwabasriugandatrueislam688',
-  liveUrl: 'https://www.youtube.com/@samiwabasriugandatrueislam688/live',
-  channelId: 'UCj7Lj5MsFVUwqFBli6kAxVw',
-  uploadsPlaylistId: 'UUj7Lj5MsFVUwqFBli6kAxVw',
-  liveEmbedUrl: 'https://www.youtube.com/embed/live_stream?channel=UCj7Lj5MsFVUwqFBli6kAxVw',
-  playlistEmbedUrl: 'https://www.youtube.com/embed/videoseries?list=UUj7Lj5MsFVUwqFBli6kAxVw',
-  isLiveNow: false,
-  liveVideoId: null,
-};
+import { DEFAULT_YOUTUBE_CHANNEL, LIVESTREAMS } from '../data/jalsaContent';
+import { YouTubeVideoEntry } from '../types/platform';
 
 export function LivePage() {
-  const { data, editionSlug } = usePlatform();
-  const [streams, setStreams] = useState<LivestreamItem[]>([]);
-  const [channel, setChannel] = useState<YouTubeChannelSource>(DEFAULT_CHANNEL);
-  const [recordedVideos, setRecordedVideos] = useState<YouTubeVideoEntry[]>([]);
-  const [selectedStreamId, setSelectedStreamId] = useState<number | null>(null);
-  const [selectedVideo, setSelectedVideo] = useState<YouTubeVideoEntry | null>(null);
-  const [playerMode, setPlayerMode] = useState<'live' | 'recorded'>('recorded');
-  const [loading, setLoading] = useState(true);
+  const { data } = usePlatform();
+  const streams = data.livestreams || LIVESTREAMS;
+  const channel = data.youtubeChannel || DEFAULT_YOUTUBE_CHANNEL;
+  const recordedVideos = data.recentRecordedVideos || [];
+
+  const [selectedVideo, setSelectedVideo] = useState<YouTubeVideoEntry | null>(
+    () => recordedVideos[0] || null
+  );
+  const [playerMode, setPlayerMode] = useState<'live' | 'recorded'>(() =>
+    channel.isLiveNow ? 'live' : 'recorded'
+  );
 
   useEffect(() => {
-    let active = true;
-    fetch(`/api/public/livestreams?edition=${encodeURIComponent(editionSlug)}`)
-      .then((r) => r.json())
-      .then((json) => {
-        if (!active) return;
-        const list: LivestreamItem[] = json.livestreams || [];
-        const ytChannel: YouTubeChannelSource = json.youtubeChannel || DEFAULT_CHANNEL;
-        const videos: YouTubeVideoEntry[] = json.recordedVideos || [];
-        setStreams(list);
-        setChannel(ytChannel);
-        setRecordedVideos(videos);
-        if (list.length > 0) setSelectedStreamId(list[0].id);
-        if (videos.length > 0) setSelectedVideo(videos[0]);
+    if (!selectedVideo && recordedVideos.length > 0) {
+      setSelectedVideo(recordedVideos[0]);
+    }
+    if (channel.isLiveNow) {
+      setPlayerMode('live');
+    }
+  }, [recordedVideos, selectedVideo, channel.isLiveNow]);
 
-        const hasLiveAdminStream = list.some((s) => s.status === 'live' && Boolean(s.youtubeVideoId));
-        if (ytChannel.isLiveNow || hasLiveAdminStream) {
-          setPlayerMode('live');
-        } else {
-          setPlayerMode('recorded');
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [editionSlug]);
-
-  const activeStream = streams.find((s) => s.id === selectedStreamId) || streams[0] || null;
+  const activeStream = streams[0] || null;
   const pdfUrl =
-    data?.settings?.site_branding?.programmePdfUrl ||
+    data.settings.site_branding?.programmePdfUrl ||
     '/assets/aistudio/FINAL_JALSA_SALANA_2027_PROGRAMME_b3e6cd6e.pdf';
 
   const isCurrentlyLive =
@@ -91,9 +61,8 @@ export function LivePage() {
             Live Streaming & Recorded Programmes
           </h1>
           <p className="text-sm text-[#172A26]/75 max-w-2xl">
-            Watch live coverage and recorded programmes from{' '}
-            {data?.edition.title || '37th Jalsa Salana Uganda 2027'} exclusively on HILL TV, the
-            official online channel of the Sami Wa Basri Uganda Department.
+            Watch live coverage and recorded programmes from {data.edition.title} exclusively on
+            HILL TV, the official online channel of the Sami Wa Basri Uganda Department.
           </p>
         </div>
 
@@ -111,137 +80,133 @@ export function LivePage() {
         </div>
       </header>
 
-      {loading ? (
-        <div className="aspect-video bg-white rounded-2xl animate-pulse border border-[#063C30]/10" />
-      ) : (
-        <div className="bg-white border border-[#063C30]/12 rounded-2xl overflow-hidden shadow-xs">
-          {/* Player Bar */}
-          <div className="px-6 py-4 border-b border-[#063C30]/10 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              {isCurrentlyLive && (
-                <span className="w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse" aria-hidden="true" />
-              )}
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#0B5944]">
-                {statusText}
-              </span>
-              <span aria-hidden="true" className="text-[#063C30]/30">·</span>
-              <span className="text-xs text-[#172A26]/70">{channel.name}</span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex bg-[#F7F4EA] border border-[#063C30]/15 rounded-lg p-1">
-                <button
-                  type="button"
-                  onClick={() => setPlayerMode('live')}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                    playerMode === 'live'
-                      ? 'bg-[#063C30] text-[#F7F4EA]'
-                      : 'text-[#063C30] hover:bg-white'
-                  }`}
-                >
-                  Live Stream
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPlayerMode('recorded')}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                    playerMode === 'recorded'
-                      ? 'bg-[#063C30] text-[#F7F4EA]'
-                      : 'text-[#063C30] hover:bg-white'
-                  }`}
-                >
-                  Recorded Programmes ({recordedVideos.length})
-                </button>
-              </div>
-
-              <a
-                href={playerMode === 'live' ? channel.liveUrl : selectedVideo?.url || channel.handleUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs font-medium text-[#0B5944] hover:underline inline-flex items-center gap-1 ml-1 whitespace-nowrap"
-              >
-                <Maximize2 className="w-3.5 h-3.5" />
-                <span>Watch on YouTube</span>
-              </a>
-            </div>
+      <div className="bg-white border border-[#063C30]/12 rounded-2xl overflow-hidden shadow-xs">
+        {/* Player Bar */}
+        <div className="px-6 py-4 border-b border-[#063C30]/10 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isCurrentlyLive && (
+              <span className="w-2.5 h-2.5 rounded-full bg-red-600" aria-hidden="true" />
+            )}
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#0B5944]">
+              {statusText}
+            </span>
+            <span aria-hidden="true" className="text-[#063C30]/30">·</span>
+            <span className="text-xs text-[#172A26]/70">{channel.name}</span>
           </div>
 
-          {/* Embedded Player */}
-          {playerMode === 'live' ? (
-            isCurrentlyLive ? (
-              <div className="aspect-video bg-black">
-                <iframe
-                  src={activeLiveEmbedUrl}
-                  title={activeStream?.title || 'Hill TV Live Stream'}
-                  className="w-full h-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            ) : (
-              <div className="aspect-video bg-gradient-to-br from-[#063C30] via-[#0B5944] to-[#172A26] text-[#F7F4EA] flex flex-col items-center justify-center p-8 text-center">
-                <Radio className="w-12 h-12 text-[#C5A24F] mb-3" />
-                <h2 className="font-display text-2xl sm:text-3xl font-semibold">
-                  {activeStream?.title || '37th Jalsa Salana Uganda 2027 — Live on Hill TV'}
-                </h2>
-                <p className="text-sm text-[#F7F4EA]/80 max-w-xl mt-2 leading-relaxed">
-                  No live broadcast is active right now on {channel.name}. Live convention
-                  proceedings begin 8th–10th January 2027, or you can watch recorded Jalsa Salana
-                  programmes immediately.
-                </p>
-                <div className="flex flex-wrap justify-center gap-3 mt-6">
-                  <button
-                    type="button"
-                    onClick={() => setPlayerMode('recorded')}
-                    className="px-5 py-2.5 bg-[#C5A24F] hover:bg-[#d3b05d] text-[#063C30] text-xs font-semibold rounded-lg inline-flex items-center gap-2 cursor-pointer"
-                  >
-                    <Play className="w-3.5 h-3.5" />
-                    <span>Watch Recorded Programmes</span>
-                  </button>
-                  <a
-                    href={channel.liveUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-5 py-2.5 bg-white/10 hover:bg-white/20 text-[#F7F4EA] border border-white/25 text-xs font-semibold rounded-lg inline-flex items-center gap-2"
-                  >
-                    <span>Open Hill TV Live URL</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-              </div>
-            )
-          ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex bg-[#F7F4EA] border border-[#063C30]/15 rounded-lg p-1">
+              <button
+                type="button"
+                onClick={() => setPlayerMode('live')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  playerMode === 'live'
+                    ? 'bg-[#063C30] text-[#F7F4EA]'
+                    : 'text-[#063C30] hover:bg-white'
+                }`}
+              >
+                Live Stream
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlayerMode('recorded')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  playerMode === 'recorded'
+                    ? 'bg-[#063C30] text-[#F7F4EA]'
+                    : 'text-[#063C30] hover:bg-white'
+                }`}
+              >
+                Recorded Programmes ({recordedVideos.length})
+              </button>
+            </div>
+
+            <a
+              href={playerMode === 'live' ? channel.liveUrl : selectedVideo?.url || channel.handleUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-medium text-[#0B5944] hover:underline inline-flex items-center gap-1 ml-1 whitespace-nowrap"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span>Watch on YouTube</span>
+            </a>
+          </div>
+        </div>
+
+        {/* Embedded Player */}
+        {playerMode === 'live' ? (
+          isCurrentlyLive ? (
             <div className="aspect-video bg-black">
               <iframe
-                key={activeRecordedEmbedUrl}
-                src={activeRecordedEmbedUrl}
-                title={selectedVideo?.title || `${channel.name} Recorded Programmes`}
+                src={activeLiveEmbedUrl}
+                title={activeStream?.title || 'Hill TV Live Stream'}
                 className="w-full h-full"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
               />
             </div>
-          )}
-
-          <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="font-display text-2xl font-semibold text-[#063C30]">
-                {playerMode === 'recorded' && selectedVideo
-                  ? selectedVideo.title
-                  : activeStream?.title || channel.name}
+          ) : (
+            <div className="aspect-video bg-gradient-to-br from-[#063C30] via-[#0B5944] to-[#172A26] text-[#F7F4EA] flex flex-col items-center justify-center p-8 text-center">
+              <Radio className="w-12 h-12 text-[#C5A24F] mb-3" />
+              <h2 className="font-display text-2xl sm:text-3xl font-semibold">
+                {activeStream?.title || '37th Jalsa Salana Uganda 2027 — Live on Hill TV'}
               </h2>
-              <p className="text-sm text-[#172A26]/75 mt-1 leading-relaxed">
-                {playerMode === 'recorded' && selectedVideo?.publishedAt
-                  ? `Recorded programme from ${channel.name} · Published ${new Date(
-                      selectedVideo.publishedAt
-                    ).toLocaleDateString('en-UG', { dateStyle: 'long' })}`
-                  : activeStream?.description ||
-                    'Official broadcast source for Jalsa Salana Uganda live proceedings and recorded archives.'}
+              <p className="text-sm text-[#F7F4EA]/80 max-w-xl mt-2 leading-relaxed">
+                No live broadcast is active right now on {channel.name}. Live convention
+                proceedings begin 8th–10th January 2027, or you can watch recorded Jalsa Salana
+                programmes immediately.
               </p>
+              <div className="flex flex-wrap justify-center gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setPlayerMode('recorded')}
+                  className="px-5 py-2.5 bg-[#C5A24F] hover:bg-[#d3b05d] text-[#063C30] text-xs font-semibold rounded-lg inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>Watch Recorded Programmes</span>
+                </button>
+                <a
+                  href={channel.liveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-5 py-2.5 bg-white/10 hover:bg-white/20 text-[#F7F4EA] border border-white/25 text-xs font-semibold rounded-lg inline-flex items-center gap-2"
+                >
+                  <span>Open Hill TV Live URL</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
             </div>
+          )
+        ) : (
+          <div className="aspect-video bg-black">
+            <iframe
+              key={activeRecordedEmbedUrl}
+              src={activeRecordedEmbedUrl}
+              title={selectedVideo?.title || `${channel.name} Recorded Programmes`}
+              className="w-full h-full"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
+        )}
+
+        <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-2xl font-semibold text-[#063C30]">
+              {playerMode === 'recorded' && selectedVideo
+                ? selectedVideo.title
+                : activeStream?.title || channel.name}
+            </h2>
+            <p className="text-sm text-[#172A26]/75 mt-1 leading-relaxed">
+              {playerMode === 'recorded' && selectedVideo?.publishedAt
+                ? `Recorded programme from ${channel.name} · Published ${new Date(
+                    selectedVideo.publishedAt
+                  ).toLocaleDateString('en-UG', { dateStyle: 'long' })}`
+                : activeStream?.description ||
+                  'Official broadcast source for Jalsa Salana Uganda live proceedings and recorded archives.'}
+            </p>
           </div>
         </div>
-      )}
+      </div>
 
       {/* Recorded Programmes Grid */}
       <section className="space-y-5">

@@ -1,8 +1,9 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { BootstrapPayload } from '../types/platform';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { buildStaticBootstrap } from '../data/jalsaContent';
+import { BootstrapPayload, YouTubeChannelSource, YouTubeVideoEntry } from '../types/platform';
 
 interface PlatformContextValue {
-  data: BootstrapPayload | null;
+  data: BootstrapPayload;
   loading: boolean;
   error: string | null;
   currentPath: string;
@@ -17,7 +18,7 @@ interface PlatformContextValue {
 
 const PlatformContext = createContext<PlatformContextValue | null>(null);
 
-const KNOWN_LANG_CODES = ['en', 'lg', 'sw', 'ar', 'fr', 'ur'];
+const KNOWN_LANG_CODES = ['en', 'lg', 'sw', 'ar'];
 
 function parseRoute(pathname: string): { langPrefix: string | null; cleanPath: string } {
   const parts = pathname.split('/').filter(Boolean);
@@ -33,37 +34,47 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<string>(initialParsed.langPrefix || 'en');
   const [currentPath, setCurrentPath] = useState<string>(initialParsed.cleanPath);
   const [editionSlug, setEditionSlug] = useState<string>('2027');
-  const [data, setData] = useState<BootstrapPayload | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const [youtubeOverride, setYoutubeOverride] = useState<{
+    channel: YouTubeChannelSource;
+    recordedVideos: YouTubeVideoEntry[];
+  } | null>(null);
 
-  const loadBootstrap = useCallback(async (edSlug: string, langCode: string) => {
+  const fetchYouTubeFeed = useCallback(async () => {
     try {
-      setError(null);
-      const res = await fetch(
-        `/api/public/bootstrap?edition=${encodeURIComponent(edSlug)}&lang=${encodeURIComponent(langCode)}`
-      );
-      if (!res.ok) throw new Error('Failed to load event information');
-      const json: BootstrapPayload = await res.json();
-      setData(json);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to connect to server');
-    } finally {
-      setLoading(false);
+      const res = await fetch('/api/youtube');
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json?.channel) {
+        setYoutubeOverride({
+          channel: json.channel,
+          recordedVideos: Array.isArray(json.recordedVideos) ? json.recordedVideos : [],
+        });
+      }
+    } catch {
+      // Non-blocking: static Hill TV defaults remain active
     }
   }, []);
 
   useEffect(() => {
-    loadBootstrap(editionSlug, lang);
-  }, [editionSlug, lang, loadBootstrap]);
+    fetchYouTubeFeed();
+  }, [fetchYouTubeFeed]);
+
+  const baseData = buildStaticBootstrap(lang);
+  const data: BootstrapPayload = youtubeOverride
+    ? {
+        ...baseData,
+        youtubeChannel: youtubeOverride.channel,
+        recentRecordedVideos: youtubeOverride.recordedVideos,
+      }
+    : baseData;
 
   // Apply RTL/LTR direction on document
   useEffect(() => {
-    const activeLang = data?.languages.find((l) => l.code === lang);
+    const activeLang = data.languages.find((l) => l.code === lang);
     const dir = activeLang?.direction || (lang === 'ar' ? 'rtl' : 'ltr');
     document.documentElement.dir = dir;
     document.documentElement.lang = lang;
-  }, [data, lang]);
+  }, [data.languages, lang]);
 
   useEffect(() => {
     const handlePop = () => {
@@ -79,9 +90,8 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     (targetPath: string) => {
       const [rawPath, search] = targetPath.split('?');
       const normalized = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
-      const isAdmin = normalized.startsWith('/admin');
       const fullUrl =
-        !isAdmin && lang !== 'en'
+        lang !== 'en'
           ? `/${lang}${normalized === '/' ? '' : normalized}${search ? `?${search}` : ''}`
           : `${normalized}${search ? `?${search}` : ''}`;
 
@@ -95,40 +105,36 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const setLanguage = useCallback(
     (code: string) => {
       setLangState(code);
-      const isAdmin = currentPath.startsWith('/admin');
-      if (!isAdmin) {
-        const search = window.location.search;
-        const target =
-          code === 'en'
-            ? `${currentPath}${search}`
-            : `/${code}${currentPath === '/' ? '' : currentPath}${search}`;
-        window.history.pushState({}, '', target || '/');
-      }
+      const search = window.location.search;
+      const target =
+        code === 'en'
+          ? `${currentPath}${search}`
+          : `/${code}${currentPath === '/' ? '' : currentPath}${search}`;
+      window.history.pushState({}, '', target || '/');
     },
     [currentPath]
   );
 
   const t = useCallback(
     (key: string, fallback: string) => {
-      if (!data?.translations) return fallback;
       return data.translations[key] || fallback;
     },
-    [data]
+    [data.translations]
   );
 
   return (
     <PlatformContext.Provider
       value={{
         data,
-        loading,
-        error,
+        loading: false,
+        error: null,
         currentPath,
         lang,
         editionSlug,
         navigate,
         setLanguage,
         setEditionSlug,
-        refreshBootstrap: () => loadBootstrap(editionSlug, lang),
+        refreshBootstrap: fetchYouTubeFeed,
         t,
       }}
     >

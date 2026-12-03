@@ -1,29 +1,33 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { CheckCircle2, Plus, Printer, QrCode, Trash2 } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Database,
+  Download,
+  LogOut,
+  Plus,
+  Printer,
+  QrCode,
+  Search,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
+import { PRIMARY_ORGANIZER_EMAIL, useAuth } from '../context/AuthContext';
 import { usePlatform } from '../context/PlatformContext';
+import { GoogleSignInButton } from '../components/GoogleSignInButton';
+import {
+  buildRegistrationsCsv,
+  deleteRegistrationRecord,
+  FIELD_LIMITS,
+  RegistrationFamilyMember,
+  RegistrationRecord,
+  submitRegistrationToFirestore,
+  subscribeToRegistrations,
+  updateRegistrationStatus,
+} from '../lib/registrations';
 
-interface FamilyMemberDraft {
-  fullName: string;
-  relationship: string;
-  ageGroup: string;
-  gender: string;
-}
-
-interface PassConfirmation {
-  referenceCode: string;
-  fullName: string;
-  registrationType: string;
-  participantScope: string;
-  country: string;
-  status: string;
-  familyCount: number;
-  qrToken: string;
-  passUrl?: string;
-  emailSent?: boolean;
-  editionTitle?: string;
-  venueSummary?: string;
-}
+const LOCAL_RECEIPTS_KEY = 'jalsa_local_passes';
 
 const COUNTRIES = [
   'Uganda',
@@ -46,11 +50,33 @@ const COUNTRIES = [
   'Other',
 ];
 
-export function RegistrationPage() {
-  const { data, editionSlug } = usePlatform();
-  const edition = data?.edition;
-  const categories = data?.registrationCategories || [];
+function loadSavedPasses(): RegistrationRecord[] {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_RECEIPTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as RegistrationRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
 
+interface ConfirmModalState {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  onConfirm: () => Promise<void>;
+}
+
+export function RegistrationPage() {
+  const { data } = usePlatform();
+  const { user, authReady, isOrganizer, isLoggingIn, authError, signInWithGoogle, logout } =
+    useAuth();
+
+  const edition = data.edition;
+  const categories = data.registrationCategories;
+
+  // Delegate registration form state
   const [registrationType, setRegistrationType] = useState<'individual' | 'family'>('individual');
   const [participantScope, setParticipantScope] = useState<'local' | 'international'>('local');
   const [categoryId, setCategoryId] = useState<string>('');
@@ -61,42 +87,36 @@ export function RegistrationPage() {
   const [cityRegion, setCityRegion] = useState('');
   const [gender, setGender] = useState('');
   const [ageGroup, setAgeGroup] = useState('');
-  const [familyMembers, setFamilyMembers] = useState<FamilyMemberDraft[]>([]);
+  const [familyMembers, setFamilyMembers] = useState<RegistrationFamilyMember[]>([]);
   const [accommodationRequired, setAccommodationRequired] = useState(false);
   const [accommodationPreference, setAccommodationPreference] = useState('');
   const [accessibilityNeeds, setAccessibilityNeeds] = useState('');
   const [dietaryOrSpecialNotes, setDietaryOrSpecialNotes] = useState('');
   const [consentPrivacy, setConsentPrivacy] = useState(false);
   const [consentTerms, setConsentTerms] = useState(false);
-  const [websiteUrl, setWebsiteUrl] = useState(''); // Honeypot
 
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [passData, setPassData] = useState<PassConfirmation | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [activePass, setActivePass] = useState<RegistrationRecord | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [savedPasses, setSavedPasses] = useState<RegistrationRecord[]>(() => loadSavedPasses());
 
-  // Check if URL has ?pass=<token>
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const passToken = params.get('pass');
-    if (passToken) {
-      fetch(`/api/public/registrations/pass/${encodeURIComponent(passToken)}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((json) => {
-          if (json?.pass) {
-            setPassData(json.pass);
-          }
-        })
-        .catch(() => {});
-    }
-  }, []);
+  // Organizer Firestore directory state
+  const [dbRecords, setDbRecords] = useState<RegistrationRecord[]>([]);
+  const [dbError, setDbError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [scopeFilter, setScopeFilter] = useState<'all' | 'local' | 'international'>('all');
+  const [busyRecordId, setBusyRecordId] = useState<string | null>(null);
+  const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
 
-  // Generate QR image when passData is ready
+  // Generate QR Pass image when activePass updates
   useEffect(() => {
-    if (!passData?.qrToken) return;
+    if (!activePass?.qrToken) return;
     const payload = JSON.stringify({
-      ref: passData.referenceCode,
-      token: passData.qrToken,
+      event: '37th Jalsa Salana Uganda 2027',
+      ref: activePass.referenceCode,
+      name: activePass.fullName,
+      token: activePass.qrToken,
     });
     QRCode.toDataURL(payload, {
       width: 240,
@@ -105,15 +125,29 @@ export function RegistrationPage() {
     })
       .then(setQrDataUrl)
       .catch(() => {});
-  }, [passData]);
+  }, [activePass]);
 
-  const mandatoryFields = edition?.mandatoryFields || ['fullName', 'email', 'phone', 'country'];
-  const isRequired = (field: string) => mandatoryFields.includes(field);
+  // Attach live Firestore subscription ONLY when authReady && isOrganizer
+  useEffect(() => {
+    if (!authReady || !isOrganizer) {
+      setDbRecords([]);
+      return;
+    }
+    setDbError(null);
+    const unsub = subscribeToRegistrations(
+      (records) => setDbRecords(records),
+      (err) => {
+        setDbError(err.message);
+      }
+    );
+    return () => unsub();
+  }, [authReady, isOrganizer]);
 
   const handleAddFamilyMember = () => {
+    if (familyMembers.length >= FIELD_LIMITS.maxFamilyMembers) return;
     setFamilyMembers((prev) => [
       ...prev,
-      { fullName: '', relationship: 'Family Member', ageGroup: 'Adult', gender: '' },
+      { fullName: '', relationship: 'Family Member', ageGroup: 'Adult' },
     ]);
   };
 
@@ -121,65 +155,140 @@ export function RegistrationPage() {
     setFamilyMembers((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmitRegistration = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg(null);
+    setFormError(null);
     setSubmitting(true);
 
     try {
-      const res = await fetch('/api/public/registrations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          editionSlug,
-          categoryId: categoryId ? Number(categoryId) : null,
-          registrationType,
-          participantScope,
-          fullName,
-          email,
-          phone,
-          country,
-          cityRegion,
-          gender,
-          ageGroup,
-          familyMembers: registrationType === 'family' ? familyMembers.filter((m) => m.fullName.trim()) : [],
-          accommodationRequired,
-          accommodationPreference,
-          accessibilityNeeds,
-          dietaryOrSpecialNotes,
-          consentPrivacy,
-          consentTerms,
-          websiteUrl,
-        }),
+      const catName =
+        categories.find((c) => String(c.id) === categoryId)?.name || 'General Delegate';
+
+      const createdRecord = await submitRegistrationToFirestore({
+        fullName,
+        email,
+        phone,
+        country,
+        cityRegion,
+        categoryName: catName,
+        participantScope,
+        registrationType,
+        gender,
+        ageGroup,
+        familyMembers,
+        accommodationRequired,
+        accommodationPreference,
+        accessibilityNeeds,
+        dietaryOrSpecialNotes,
       });
-      const json = await res.json();
-      if (!res.ok) {
-        setErrorMsg(json.error || 'Could not complete registration.');
-        return;
+
+      const nextPasses = [createdRecord, ...savedPasses].slice(0, 10);
+      setSavedPasses(nextPasses);
+      try {
+        window.localStorage.setItem(LOCAL_RECEIPTS_KEY, JSON.stringify(nextPasses));
+      } catch {
+        // Non-fatal
       }
-      setPassData({
-        ...json.registration,
-        qrToken: json.qrToken,
-        passUrl: json.passUrl,
-        emailSent: json.emailSent,
-        editionTitle: edition?.title,
-        venueSummary: edition?.venueSummary,
-      });
-    } catch {
-      setErrorMsg('Network error while submitting registration.');
+
+      setActivePass(createdRecord);
+    } catch (err: unknown) {
+      let friendly = 'Could not save registration. Please verify your entries and try again.';
+      if (err instanceof Error) {
+        try {
+          const parsed = JSON.parse(err.message);
+          friendly = parsed?.error || err.message;
+        } catch {
+          friendly = err.message;
+        }
+      }
+      setFormError(friendly);
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (passData) {
-    const logoUrl =
-      data?.settings?.site_branding?.officialLogoUrl ||
-      '/assets/aistudio/WhatsApp_Image_2026-11-30_at_23.17.54_13faca7a.jpeg';
-    return (
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 lg:py-16">
+  const handleToggleCheckIn = async (record: RegistrationRecord) => {
+    setBusyRecordId(record.id);
+    setDbError(null);
+    try {
+      const nextStatus = record.status === 'checked_in' ? 'confirmed' : 'checked_in';
+      await updateRegistrationStatus(record.id, nextStatus);
+    } catch (err: unknown) {
+      setDbError(err instanceof Error ? err.message : 'Unable to update registration status.');
+    } finally {
+      setBusyRecordId(null);
+    }
+  };
+
+  const handleRequestDelete = (record: RegistrationRecord) => {
+    setConfirmModal({
+      title: `Remove Registration ${record.referenceCode}?`,
+      description: `This will permanently delete the registration record for ${record.fullName} (${record.country}) from the database.`,
+      confirmLabel: 'Delete Record',
+      onConfirm: async () => {
+        setBusyRecordId(record.id);
+        setDbError(null);
+        try {
+          await deleteRegistrationRecord(record.id);
+        } catch (err: unknown) {
+          setDbError(err instanceof Error ? err.message : 'Unable to delete registration.');
+        } finally {
+          setBusyRecordId(null);
+        }
+      },
+    });
+  };
+
+  const handleExportCsv = () => {
+    const csv = buildRegistrationsCsv(dbRecords);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `jalsa-salana-uganda-2027-registrations.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const filteredDbRecords = dbRecords.filter((rec) => {
+    if (scopeFilter !== 'all' && rec.participantScope !== scopeFilter) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      return (
+        rec.fullName.toLowerCase().includes(q) ||
+        rec.referenceCode.toLowerCase().includes(q) ||
+        rec.country.toLowerCase().includes(q) ||
+        rec.cityRegion.toLowerCase().includes(q) ||
+        rec.phone.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const logoUrl =
+    data.settings.site_branding?.officialLogoUrl ||
+    '/assets/aistudio/WhatsApp_Image_2026-11-30_at_23.17.54_13faca7a.jpeg';
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 lg:py-14 space-y-10">
+      <header className="space-y-3">
+        <p className="text-xs font-semibold uppercase tracking-widest text-[#0B5944]">
+          Online Delegate Registration
+        </p>
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#063C30]">
+          Register for {edition.title}
+        </h1>
+        <p className="text-sm sm:text-base text-[#172A26]/75 leading-relaxed max-w-3xl">
+          Complete your participant details below to receive an instant reference code and digital QR
+          check-in pass. Registrations sync directly with the Official Registration Form managed by{' '}
+          <strong className="text-[#063C30]">Jalsa Salana Digital Team</strong>.
+        </p>
+      </header>
+
+      {/* Active Digital Pass View OR Registration Form */}
+      {activePass ? (
         <div className="bg-white border border-[#C5A24F]/50 rounded-2xl p-6 sm:p-10 shadow-sm space-y-6">
-          <div className="flex items-start justify-between gap-4 border-b border-[#063C30]/10 pb-6">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-[#063C30]/10 pb-6">
             <div className="flex items-start gap-4">
               <img
                 src={logoUrl}
@@ -192,17 +301,18 @@ export function RegistrationPage() {
                   <CheckCircle2 className="w-4 h-4 text-[#0B5944]" />
                   <span>Official Digital Registration Pass</span>
                 </div>
-                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#063C30]">
-                  {passData.editionTitle || edition?.title || '37th Jalsa Salana Uganda 2027'}
-                </h1>
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#063C30]">
+                  {edition.title}
+                </h2>
                 <p className="text-xs sm:text-sm text-[#172A26]/75 mt-1">
-                  {passData.venueSummary || edition?.venueSummary || 'Rabwah Farm, Kyantamba, Kiboga District'} · Present this QR pass at check-in.
+                  {edition.venueSummary} · Present this QR pass at check-in.
                 </p>
               </div>
             </div>
             <button
+              type="button"
               onClick={() => window.print()}
-              className="no-print px-4 py-2 bg-[#063C30] text-[#F7F4EA] text-xs font-semibold rounded-lg inline-flex items-center gap-2 hover:bg-[#0B5944] cursor-pointer shrink-0"
+              className="no-print px-4 py-2 bg-[#063C30] text-[#F7F4EA] text-xs font-semibold rounded-lg inline-flex items-center gap-2 hover:bg-[#0B5944] cursor-pointer shrink-0 self-start"
             >
               <Printer className="w-4 h-4" />
               <span>Print Pass</span>
@@ -214,37 +324,40 @@ export function RegistrationPage() {
               <div>
                 <p className="text-xs text-[#172A26]/60 uppercase tracking-wider">Reference Code</p>
                 <p className="font-mono text-2xl font-bold text-[#063C30] tabular-nums">
-                  {passData.referenceCode}
+                  {activePass.referenceCode}
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div>
                   <p className="text-xs text-[#172A26]/60">Participant Name</p>
-                  <p className="font-semibold text-[#063C30]">{passData.fullName}</p>
+                  <p className="font-semibold text-[#063C30]">{activePass.fullName}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#172A26]/60">Status</p>
-                  <p className="font-semibold text-[#0B5944] capitalize">{passData.status}</p>
+                  <p className="text-xs text-[#172A26]/60">Database Status</p>
+                  <p className="font-semibold text-[#0B5944] capitalize">
+                    Saved · {activePass.status.replace('_', ' ')}
+                  </p>
                 </div>
                 <div>
                   <p className="text-xs text-[#172A26]/60">Registration Type</p>
                   <p className="capitalize">
-                    {passData.registrationType}
-                    {passData.familyCount > 0 ? ` (+${passData.familyCount} family)` : ''}
+                    {activePass.registrationType}
+                    {activePass.familyMembers.length > 0
+                      ? ` (+${activePass.familyMembers.length} family)`
+                      : ''}
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-[#172A26]/60">Country & Scope</p>
                   <p className="capitalize">
-                    {passData.country} · {passData.participantScope}
+                    {activePass.country} · {activePass.participantScope}
                   </p>
                 </div>
               </div>
-              {passData.emailSent && (
-                <p className="text-xs text-[#0B5944] bg-[#E7EEE8] px-3 py-2 rounded-lg">
-                  A confirmation email with your registration reference has been sent.
-                </p>
-              )}
+              <p className="text-xs text-[#063C30] bg-[#E7EEE8] px-3.5 py-2.5 rounded-lg leading-relaxed">
+                Your registration has been saved directly to the hosted Jalsa Salana database.
+                Bookmark or print this digital QR pass for quick check-in at Rabwah Farm, Kyantamba.
+              </p>
             </div>
 
             <div className="md:col-span-5 flex flex-col items-center justify-center bg-[#F7F4EA] border border-[#063C30]/12 rounded-2xl p-6">
@@ -254,76 +367,45 @@ export function RegistrationPage() {
                 <QrCode className="w-32 h-32 text-[#063C30]" />
               )}
               <span className="font-mono text-[11px] text-[#172A26]/65 mt-2">
-                {passData.referenceCode}
+                {activePass.referenceCode}
               </span>
             </div>
           </div>
 
           <div className="no-print pt-4 border-t border-[#063C30]/10 flex flex-wrap items-center justify-between gap-3">
             <button
-              onClick={() => setPassData(null)}
+              type="button"
+              onClick={() => {
+                setActivePass(null);
+                setFullName('');
+                setEmail('');
+                setPhone('');
+                setCityRegion('');
+                setFamilyMembers([]);
+                setAccommodationPreference('');
+                setAccessibilityNeeds('');
+                setDietaryOrSpecialNotes('');
+              }}
               className="text-sm font-medium text-[#0B5944] hover:underline cursor-pointer"
             >
               Register Another Participant
             </button>
-            {passData.passUrl && (
-              <span className="text-xs text-[#172A26]/65">
-                Bookmark your pass URL to access this QR code anytime.
-              </span>
-            )}
+            <span className="text-xs text-[#172A26]/65">
+              Queries: info@jalsasalana.org · +256 776 131529
+            </span>
           </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 lg:py-16 space-y-8">
-      <header className="space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-widest text-[#0B5944]">
-          Online Delegate Registration
-        </p>
-        <h1 className="font-display text-4xl font-bold text-[#063C30]">
-          Register for {edition?.title || 'Jalsa Salana Uganda 2027'}
-        </h1>
-        <p className="text-base text-[#172A26]/75 leading-relaxed">
-          No online payment is required. Complete your participant details below to receive a unique
-          registration reference and digital QR pass.
-        </p>
-      </header>
-
-      {edition && !edition.registrationOpen ? (
-        <div className="bg-white border border-[#063C30]/15 rounded-2xl p-8 text-center">
-          <h2 className="font-display text-2xl font-semibold text-[#063C30]">
-            Registration Currently Closed
-          </h2>
-          <p className="text-sm text-[#172A26]/75 mt-2">
-            Please check official announcements or contact the Organising Committee for assistance.
-          </p>
         </div>
       ) : (
         <form
-          onSubmit={handleSubmit}
+          onSubmit={handleSubmitRegistration}
           className="bg-white border border-[#063C30]/12 rounded-2xl p-6 sm:p-8 space-y-8 shadow-xs"
         >
-          {/* Honeypot */}
-          <input
-            type="text"
-            name="websiteUrl"
-            value={websiteUrl}
-            onChange={(e) => setWebsiteUrl(e.target.value)}
-            tabIndex={-1}
-            autoComplete="off"
-            className="hidden"
-            aria-hidden="true"
-          />
-
           {/* Step 1: Registration Type & Scope */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#0B5944] mb-2">
+              <span className="block text-xs font-semibold uppercase tracking-wider text-[#0B5944] mb-2">
                 Registration Type
-              </label>
+              </span>
               <div className="grid grid-cols-2 gap-2 p-1 bg-[#F7F4EA] rounded-xl border border-[#063C30]/12">
                 <button
                   type="button"
@@ -338,9 +420,8 @@ export function RegistrationPage() {
                 </button>
                 <button
                   type="button"
-                  disabled={edition?.allowFamilyRegistration === false}
                   onClick={() => setRegistrationType('family')}
-                  className={`py-2 px-3 text-sm font-medium rounded-lg transition-colors cursor-pointer disabled:opacity-40 ${
+                  className={`py-2 px-3 text-sm font-medium rounded-lg transition-colors cursor-pointer ${
                     registrationType === 'family'
                       ? 'bg-[#063C30] text-[#F7F4EA]'
                       : 'text-[#172A26] hover:bg-white/60'
@@ -352,9 +433,9 @@ export function RegistrationPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#0B5944] mb-2">
+              <span className="block text-xs font-semibold uppercase tracking-wider text-[#0B5944] mb-2">
                 Participant Scope
-              </label>
+              </span>
               <div className="grid grid-cols-2 gap-2 p-1 bg-[#F7F4EA] rounded-xl border border-[#063C30]/12">
                 <button
                   type="button"
@@ -396,12 +477,14 @@ export function RegistrationPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="reg-fullname" className="block text-xs font-medium text-[#172A26] mb-1">
-                  Full Name {isRequired('fullName') && <span className="text-red-700">*</span>}
+                  Full Name <span className="text-red-700">*</span>
                 </label>
                 <input
                   id="reg-fullname"
                   type="text"
-                  required={isRequired('fullName')}
+                  required
+                  minLength={FIELD_LIMITS.fullNameMin}
+                  maxLength={FIELD_LIMITS.fullNameMax}
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   className="w-full px-3.5 py-2.5 text-sm bg-[#F7F4EA] border border-[#063C30]/15 rounded-lg focus:outline-none focus:border-[#0B5944]"
@@ -410,12 +493,14 @@ export function RegistrationPage() {
 
               <div>
                 <label htmlFor="reg-email" className="block text-xs font-medium text-[#172A26] mb-1">
-                  Email Address {isRequired('email') && <span className="text-red-700">*</span>}
+                  Email Address <span className="text-red-700">*</span>
                 </label>
                 <input
                   id="reg-email"
                   type="email"
-                  required={isRequired('email')}
+                  required
+                  minLength={FIELD_LIMITS.emailMin}
+                  maxLength={FIELD_LIMITS.emailMax}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full px-3.5 py-2.5 text-sm bg-[#F7F4EA] border border-[#063C30]/15 rounded-lg focus:outline-none focus:border-[#0B5944]"
@@ -424,12 +509,14 @@ export function RegistrationPage() {
 
               <div>
                 <label htmlFor="reg-phone" className="block text-xs font-medium text-[#172A26] mb-1">
-                  Telephone / WhatsApp {isRequired('phone') && <span className="text-red-700">*</span>}
+                  Telephone / WhatsApp <span className="text-red-700">*</span>
                 </label>
                 <input
                   id="reg-phone"
                   type="tel"
-                  required={isRequired('phone')}
+                  required
+                  minLength={FIELD_LIMITS.phoneMin}
+                  maxLength={FIELD_LIMITS.phoneMax}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+256..."
@@ -439,7 +526,7 @@ export function RegistrationPage() {
 
               <div>
                 <label htmlFor="reg-country" className="block text-xs font-medium text-[#172A26] mb-1">
-                  Country {isRequired('country') && <span className="text-red-700">*</span>}
+                  Country <span className="text-red-700">*</span>
                 </label>
                 <select
                   id="reg-country"
@@ -457,15 +544,15 @@ export function RegistrationPage() {
 
               <div>
                 <label htmlFor="reg-city" className="block text-xs font-medium text-[#172A26] mb-1">
-                  City / Jamaat / Region {isRequired('cityRegion') && <span className="text-red-700">*</span>}
+                  City / Jamaat / Region
                 </label>
                 <input
                   id="reg-city"
                   type="text"
-                  required={isRequired('cityRegion')}
+                  maxLength={FIELD_LIMITS.cityRegionMax}
                   value={cityRegion}
                   onChange={(e) => setCityRegion(e.target.value)}
-                  placeholder="e.g., Kampala, Jinja, Mbale, London"
+                  placeholder="e.g., Kampala, Jinja, Mbale, Kiboga"
                   className="w-full px-3.5 py-2.5 text-sm bg-[#F7F4EA] border border-[#063C30]/15 rounded-lg focus:outline-none focus:border-[#0B5944]"
                 />
               </div>
@@ -491,7 +578,7 @@ export function RegistrationPage() {
 
               <div>
                 <label htmlFor="reg-gender" className="block text-xs font-medium text-[#172A26] mb-1">
-                  Gender (For Separate Seating & Accommodation)
+                  Gender (For Seating & Hospitality)
                 </label>
                 <select
                   id="reg-gender"
@@ -531,12 +618,13 @@ export function RegistrationPage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-[#063C30]/10 pb-2">
                 <h2 className="font-display text-xl font-semibold text-[#063C30]">
-                  Accompanying Family Members
+                  Accompanying Family Members ({familyMembers.length}/{FIELD_LIMITS.maxFamilyMembers})
                 </h2>
                 <button
                   type="button"
+                  disabled={familyMembers.length >= FIELD_LIMITS.maxFamilyMembers}
                   onClick={handleAddFamilyMember}
-                  className="px-3 py-1.5 bg-[#E7EEE8] text-[#063C30] text-xs font-semibold rounded-lg inline-flex items-center gap-1 hover:bg-[#d8e3da] cursor-pointer"
+                  className="px-3 py-1.5 bg-[#E7EEE8] text-[#063C30] text-xs font-semibold rounded-lg inline-flex items-center gap-1 hover:bg-[#d8e3da] disabled:opacity-40 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Member</span>
@@ -558,6 +646,7 @@ export function RegistrationPage() {
                       <input
                         type="text"
                         placeholder="Full name"
+                        maxLength={120}
                         value={member.fullName}
                         onChange={(e) => {
                           const next = [...familyMembers];
@@ -569,6 +658,7 @@ export function RegistrationPage() {
                       <input
                         type="text"
                         placeholder="Relationship"
+                        maxLength={60}
                         value={member.relationship}
                         onChange={(e) => {
                           const next = [...familyMembers];
@@ -630,6 +720,7 @@ export function RegistrationPage() {
                 <input
                   id="reg-acc-pref"
                   type="text"
+                  maxLength={FIELD_LIMITS.accommodationPreferenceMax}
                   value={accommodationPreference}
                   onChange={(e) => setAccommodationPreference(e.target.value)}
                   placeholder="e.g., Family lodging, Jamaat guest hall, hotel recommendation"
@@ -646,6 +737,7 @@ export function RegistrationPage() {
                 <textarea
                   id="reg-access"
                   rows={2}
+                  maxLength={FIELD_LIMITS.accessibilityNeedsMax}
                   value={accessibilityNeeds}
                   onChange={(e) => setAccessibilityNeeds(e.target.value)}
                   placeholder="Wheelchair access, mobility support, elderly assistance..."
@@ -659,6 +751,7 @@ export function RegistrationPage() {
                 <textarea
                   id="reg-notes"
                   rows={2}
+                  maxLength={FIELD_LIMITS.dietaryOrSpecialNotesMax}
                   value={dietaryOrSpecialNotes}
                   onChange={(e) => setDietaryOrSpecialNotes(e.target.value)}
                   placeholder="Optional notes for hospitality coordination..."
@@ -698,25 +791,328 @@ export function RegistrationPage() {
             </label>
           </div>
 
-          {errorMsg && (
+          {formError && (
             <div
               role="alert"
               className="bg-red-50 border border-red-200 text-red-800 text-sm px-4 py-3 rounded-lg"
             >
-              {errorMsg}
+              {formError}
             </div>
           )}
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <p className="text-xs text-[#172A26]/65">
+              Instant QR pass generated and stored directly in the hosted database.
+            </p>
             <button
               type="submit"
               disabled={submitting}
               className="px-7 py-3.5 bg-[#063C30] hover:bg-[#0B5944] text-[#F7F4EA] text-sm font-semibold rounded-lg transition-colors disabled:opacity-60 cursor-pointer"
             >
-              {submitting ? 'Submitting Registration...' : 'Complete Registration & Generate Pass'}
+              {submitting ? 'Saving Registration...' : 'Complete Registration & Generate Pass'}
             </button>
           </div>
         </form>
+      )}
+
+      {/* Recent Device Passes (Quick Re-open) */}
+      {!activePass && savedPasses.length > 0 && (
+        <div className="no-print bg-[#E7EEE8]/70 border border-[#063C30]/12 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#0B5944]">
+              Recent Passes on This Device
+            </p>
+            <p className="text-xs text-[#172A26]/75 mt-0.5">
+              Select a recently submitted pass to reprint or view its QR code.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {savedPasses.slice(0, 3).map((pass) => (
+              <button
+                key={pass.id}
+                type="button"
+                onClick={() => setActivePass(pass)}
+                className="px-3 py-1.5 bg-white border border-[#063C30]/15 rounded-lg text-xs font-medium text-[#063C30] hover:border-[#C5A24F] cursor-pointer"
+              >
+                {pass.referenceCode} · {pass.fullName}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Hosted Registration Database Directory (Organizer Only) */}
+      <section className="no-print bg-white border border-[#063C30]/15 rounded-2xl p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#063C30]/10 pb-5">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#0B5944]">
+              <Database className="w-4 h-4 text-[#C5A24F]" />
+              <span>Hosted Registration Database · Jalsa Salana Digital Team</span>
+            </div>
+            <h2 className="font-display text-2xl font-semibold text-[#063C30]">
+              Registered Delegates Directory
+            </h2>
+            <p className="text-xs sm:text-sm text-[#172A26]/75">
+              All delegate registrations are persisted in Firestore with strict privacy protection.
+              Authorized organizers can sign in to view records, manage check-ins, and export CSVs.
+            </p>
+          </div>
+
+          {isOrganizer && dbRecords.length > 0 && (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="px-4 py-2 bg-[#E7EEE8] hover:bg-[#d8e3da] text-[#063C30] text-xs font-semibold rounded-lg inline-flex items-center gap-2 shrink-0 self-start md:self-auto cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download CSV ({dbRecords.length})</span>
+            </button>
+          )}
+        </div>
+
+        {(authError || dbError) && (
+          <div
+            role="alert"
+            className="bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm px-4 py-3 rounded-lg flex items-start gap-2.5"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{authError || dbError}</span>
+          </div>
+        )}
+
+        {!authReady ? (
+          <p className="text-xs text-[#172A26]/65">Checking organizer session...</p>
+        ) : !user ? (
+          <div className="bg-[#F7F4EA] border border-[#063C30]/12 rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1 max-w-xl">
+              <p className="text-sm font-semibold text-[#063C30]">
+                Organizer Sign-In Required to View Attendee Records
+              </p>
+              <p className="text-xs text-[#172A26]/75 leading-relaxed">
+                Public visitors can submit registrations freely above. To view submitted attendee
+                records, check in arrivals, or export CSV rosters, sign in with your authorized
+                Google account ({PRIMARY_ORGANIZER_EMAIL}).
+              </p>
+            </div>
+            <div className="shrink-0">
+              <GoogleSignInButton
+                onClick={signInWithGoogle}
+                disabled={isLoggingIn}
+                label={isLoggingIn ? 'Signing in...' : 'Sign in with Google'}
+              />
+            </div>
+          </div>
+        ) : !isOrganizer ? (
+          <div className="bg-[#F7F4EA] border border-[#063C30]/12 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm">
+            <div>
+              <p className="font-semibold text-[#063C30]">Signed in as {user.email}</p>
+              <p className="text-[#172A26]/75 mt-0.5">
+                Delegate records are private to authorized Jalsa Salana Digital Team organizers.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={logout}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-[#063C30]/15 rounded-lg text-xs font-semibold text-[#063C30] hover:bg-[#E7EEE8] shrink-0 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {/* Authenticated Organizer Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F7F4EA] border border-[#063C30]/12 rounded-xl px-4 py-3 text-xs sm:text-sm">
+              <div>
+                <span className="text-[#172A26]/65">Verified Organizer: </span>
+                <strong className="text-[#063C30]">{user.email}</strong>
+              </div>
+              <button
+                type="button"
+                onClick={logout}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B5944] hover:text-[#063C30] cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+
+            {/* Live Metrics */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                { label: 'Total Registered', value: dbRecords.length },
+                {
+                  label: 'Local (Uganda)',
+                  value: dbRecords.filter((r) => r.participantScope === 'local').length,
+                },
+                {
+                  label: 'International',
+                  value: dbRecords.filter((r) => r.participantScope === 'international').length,
+                },
+                {
+                  label: 'Checked In',
+                  value: dbRecords.filter((r) => r.status === 'checked_in').length,
+                },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  className="bg-[#F7F4EA] border border-[#063C30]/10 rounded-xl p-4"
+                >
+                  <p className="text-[11px] uppercase tracking-wider text-[#0B5944] font-semibold">
+                    {stat.label}
+                  </p>
+                  <p className="font-mono text-2xl font-bold text-[#063C30] mt-1 tabular-nums">
+                    {stat.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* Search & Scope Filter */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="relative sm:col-span-2">
+                <Search className="w-4 h-4 text-[#0B5944] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search by name, reference code, country, or phone..."
+                  className="w-full pl-9 pr-3.5 py-2 text-xs sm:text-sm bg-[#F7F4EA] border border-[#063C30]/15 rounded-lg"
+                />
+              </div>
+              <select
+                value={scopeFilter}
+                onChange={(e) =>
+                  setScopeFilter(e.target.value as 'all' | 'local' | 'international')
+                }
+                aria-label="Filter registrations by scope"
+                className="px-3.5 py-2 text-xs sm:text-sm bg-[#F7F4EA] border border-[#063C30]/15 rounded-lg"
+              >
+                <option value="all">All Scopes</option>
+                <option value="local">Local (Uganda)</option>
+                <option value="international">International</option>
+              </select>
+            </div>
+
+            {/* Live Table */}
+            <div className="border border-[#063C30]/12 rounded-xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#063C30]/5 text-[#063C30]">
+                    <tr>
+                      <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Ref Code</th>
+                      <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Delegate</th>
+                      <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Location</th>
+                      <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Type</th>
+                      <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Status</th>
+                      <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap text-right">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#063C30]/10">
+                    {filteredDbRecords.map((rec) => {
+                      const busy = busyRecordId === rec.id;
+                      return (
+                        <tr key={rec.id} className="hover:bg-[#F7F4EA]/50">
+                          <td className="px-3.5 py-3 font-mono font-semibold text-[#063C30] whitespace-nowrap">
+                            {rec.referenceCode}
+                          </td>
+                          <td className="px-3.5 py-3">
+                            <p className="font-semibold text-[#063C30]">{rec.fullName}</p>
+                            <p className="text-[11px] text-[#172A26]/70">
+                              {rec.phone} · {rec.email}
+                            </p>
+                          </td>
+                          <td className="px-3.5 py-3 whitespace-nowrap">
+                            {rec.cityRegion ? `${rec.cityRegion}, ` : ''}
+                            {rec.country}
+                          </td>
+                          <td className="px-3.5 py-3 capitalize whitespace-nowrap">
+                            {rec.registrationType}
+                            {rec.familyMembers.length > 0
+                              ? ` (+${rec.familyMembers.length})`
+                              : ''}
+                          </td>
+                          <td className="px-3.5 py-3 whitespace-nowrap capitalize font-medium text-[#0B5944]">
+                            {rec.status.replace('_', ' ')}
+                          </td>
+                          <td className="px-3.5 py-3 text-right whitespace-nowrap space-x-2">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleToggleCheckIn(rec)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#E7EEE8] hover:bg-[#d8e3da] text-[#063C30] rounded-md font-medium disabled:opacity-50 cursor-pointer"
+                            >
+                              <UserCheck className="w-3.5 h-3.5" />
+                              <span>{rec.status === 'checked_in' ? 'Checked In' : 'Check In'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleRequestDelete(rec)}
+                              aria-label={`Delete ${rec.fullName}`}
+                              className="inline-flex items-center p-1.5 text-red-700 hover:bg-red-50 rounded-md disabled:opacity-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {filteredDbRecords.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-8 text-center text-[#172A26]/65">
+                          {dbRecords.length === 0
+                            ? 'No registrations recorded yet. Submit the form above to test live database saving.'
+                            : 'No registrations matched your current search or scope filter.'}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Confirmation Modal for Delete */}
+      {confirmModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-[#063C30]/15">
+            <h3 className="font-display text-xl font-semibold text-[#063C30]">
+              {confirmModal.title}
+            </h3>
+            <p className="text-sm text-[#172A26]/80 leading-relaxed">
+              {confirmModal.description}
+            </p>
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmModal(null)}
+                className="px-4 py-2 text-xs font-medium bg-[#F7F4EA] text-[#172A26] border border-[#063C30]/15 rounded-lg hover:bg-[#E7EEE8] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const action = confirmModal.onConfirm;
+                  setConfirmModal(null);
+                  await action();
+                }}
+                className="px-4 py-2 text-xs font-semibold bg-red-700 text-white rounded-lg hover:bg-red-800 cursor-pointer"
+              >
+                {confirmModal.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

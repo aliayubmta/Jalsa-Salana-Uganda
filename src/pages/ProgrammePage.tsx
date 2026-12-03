@@ -1,35 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Calendar, Clock, Download, MapPin, Search, User } from 'lucide-react';
 import { usePlatform } from '../context/PlatformContext';
-import { ProgrammeSession, SpeakerProfile } from '../types/platform';
+import { PROGRAMME_SESSIONS, SPEAKERS } from '../data/jalsaContent';
 
 export function ProgrammePage() {
-  const { data, editionSlug, navigate } = usePlatform();
-  const [sessions, setSessions] = useState<ProgrammeSession[]>([]);
-  const [speakers, setSpeakers] = useState<SpeakerProfile[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, navigate } = usePlatform();
   const [search, setSearch] = useState('');
   const [selectedDay, setSelectedDay] = useState<number | 'all'>('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    fetch(`/api/public/programme?edition=${encodeURIComponent(editionSlug)}`)
-      .then((r) => r.json())
-      .then((json) => {
-        if (!active) return;
-        setSessions(json.sessions || []);
-        setSpeakers(json.speakers || []);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [editionSlug]);
+  const sessions = PROGRAMME_SESSIONS;
+  const speakers = SPEAKERS;
 
   const days = Array.from(new Set(sessions.map((s) => s.dayNumber))).sort((a, b) => a - b);
   const categories = Array.from(new Set(sessions.map((s) => s.category)));
@@ -59,9 +40,9 @@ export function ProgrammePage() {
   });
 
   const pdfUrl =
-    data?.settings?.site_branding?.programmePdfUrl ||
+    data.settings.site_branding?.programmePdfUrl ||
     '/assets/aistudio/FINAL_JALSA_SALANA_2027_PROGRAMME_b3e6cd6e.pdf';
-  const theme = data?.settings?.site_branding?.theme;
+  const theme = data.settings.site_branding?.theme;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 lg:py-16 space-y-10">
@@ -71,14 +52,11 @@ export function ProgrammePage() {
             Official Convention Schedule
           </p>
           <h1 className="font-display text-4xl font-bold text-[#063C30]">
-            {data?.edition.title || 'Jalsa Salana Uganda 2027'} Programme
+            {data.edition.title} Programme
           </h1>
           <p className="text-sm text-[#172A26]/75">
-            {data?.edition.datesAnnounced && data.edition.startDate
-              ? `8th – 10th January 2027 · ${data.edition.venueSummary}${
-                  theme ? ` · Theme: ${theme}` : ''
-                }`
-              : 'Official dates and session timings will be published here upon confirmation.'}
+            8th – 10th January 2027 · {data.edition.venueSummary}
+            {theme ? ` · Theme: ${theme}` : ''}
           </p>
         </div>
 
@@ -193,29 +171,26 @@ export function ProgrammePage() {
       </div>
 
       {/* Sessions List */}
-      {loading ? (
-        <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-28 bg-white/70 rounded-2xl animate-pulse border border-[#063C30]/10" />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
+      {filtered.length === 0 ? (
         <div className="bg-white border border-[#063C30]/12 rounded-2xl p-10 text-center space-y-3">
           <Calendar className="w-8 h-8 text-[#C5A24F] mx-auto" aria-hidden="true" />
           <h2 className="font-display text-2xl font-semibold text-[#063C30]">
-            Programme Timetable To Be Announced
+            No Matching Sessions Found
           </h2>
           <p className="text-sm text-[#172A26]/75 max-w-lg mx-auto leading-relaxed">
-            {sessions.length === 0
-              ? 'The detailed day-by-day session timetable is currently being finalized by the Programme Committee. Published sessions will appear here automatically.'
-              : 'No sessions matched your active search or filter criteria.'}
+            Try clearing your active search query or switching back to all convention days.
           </p>
           <div className="pt-2">
             <button
-              onClick={() => navigate('/registration')}
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setSelectedDay('all');
+                setSelectedCategory('all');
+              }}
               className="px-5 py-2.5 bg-[#063C30] text-[#F7F4EA] text-xs font-semibold rounded-lg hover:bg-[#0B5944] cursor-pointer"
             >
-              Register for Updates
+              Show All Sessions
             </button>
           </div>
         </div>
@@ -281,6 +256,7 @@ export function ProgrammePage() {
               Featured Speakers
             </h2>
             <button
+              type="button"
               onClick={() => navigate('/speakers')}
               className="text-xs font-semibold text-[#0B5944] hover:underline cursor-pointer"
             >
